@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+<<<<<<< HEAD
 use Illuminate\Support\Facades\DB;
 
 /** Data contoh: 6 divisi, masing-masing 5 karyawan (total 30). */
@@ -92,5 +93,16 @@ class SikapSeeder extends Seeder
                 ['employee_id' => $nadia, 'period_id' => $lalu, 'judul' => 'Berbagi Pengetahuan', 'prioritas' => 'Sedang', 'isi' => 'Mengadakan sesi berbagi pengetahuan secara rutin.'],
             ]);
         });
+=======
+
+class SikapSeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
+    {
+        //
+>>>>>>> origin/main
     }
 }
