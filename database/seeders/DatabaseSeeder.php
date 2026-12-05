@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             SikapSeeder::class,
             AkunSeeder::class,
+            HrSeeder::class,
         ]);
     }
 }

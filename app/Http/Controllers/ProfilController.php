@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\EnsureHr;
 use App\Support\DataSikap;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class ProfilController extends Controller
@@ -36,9 +40,20 @@ class ProfilController extends Controller
 
     private function ganti(?string $baru): void
     {
-        $id = DataSikap::pengguna()['id_karyawan'];
-        $lama = DB::table('employees')->where('id', $id)->value('foto');
-        DB::table('employees')->where('id', $id)->update(['foto' => $baru]);
+        if (Auth::check() && EnsureHr::adalahHr(Auth::user())) {
+            if (! Schema::hasColumn('users', 'foto')) {
+                Schema::table('users', function (Blueprint $table) {$table->string('foto')->nullable();
+                });
+            }
+
+            $lama = DB::table('users')->where('id', Auth::id())->value('foto');
+            DB::table('users')->where('id', Auth::id())->update(['foto' => $baru]);
+        } else {
+            $id = DataSikap::pengguna()['id_karyawan'];
+            $lama = DB::table('employees')->where('id',$id)->value('foto');
+            DB::table('employees')->where('id', $id)->update(['foto' =>$baru]);
+        }
+
         if ($lama) {
             Storage::disk('public')->delete($lama);
         }

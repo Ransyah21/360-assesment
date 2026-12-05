@@ -24,5 +24,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/profil/foto', [ProfilController::class, 'simpan'])->name('profil.foto');
     Route::delete('/profil/foto', [ProfilController::class, 'hapus'])->name('profil.foto.hapus');
     Route::post('/logout', [LoginController::class, 'keluar'])->name('logout');
+
+    require __DIR__.'/hr.php';
 });
-require __DIR__.'/hr.php';

@@ -2,12 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\EnsureHr;
 use App\Support\DataSikap;
+use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
     public function index()
     {
+        // Akun HR tidak punya data karyawan, arahkan ke portal HR.
+        if (EnsureHr::adalahHr(Auth::user())) {
+            return redirect()->route('hr.dashboard');
+        }
+
         $penugasan = DataSikap::penugasan();
         $selesai = DataSikap::selesai();
 

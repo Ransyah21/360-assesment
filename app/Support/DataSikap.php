@@ -2,13 +2,12 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\EnsureHr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
-/**
- * Pengambilan data SIKAP dari database. Rumus bobot masih sementara.
- */
 class DataSikap
 {
     public const BOBOT_SUMBER = ['atasan' => 35, 'setim' => 25, 'bawahan' => 20, 'lintas' => 10, 'diri' => 10];
@@ -20,15 +19,35 @@ class DataSikap
 
     public const MINIMAL_PENILAI = 3;
 
+    public static function bobotSumber(): array
+    {
+        if (! Schema::hasTable('pengaturan_bobot')) {
+            return self::BOBOT_SUMBER;
+        }
+
+        $map = [
+            'Atasan' => 'atasan',
+            'Rekan Setim' => 'setim',
+            'Bawahan' => 'bawahan',
+            'Lintas Divisi' => 'lintas',
+            'Self' => 'diri',
+        ];
+
+        $bobot = self::BOBOT_SUMBER;
+        $rows = DB::table('pengaturan_bobot')->whereIn('nama_bobot', array_keys($map))->get();
+        foreach ($rows as$r) {
+            $key =$map[$r->nama_bobot];$bobot[$key] = (float)$r->persentase;
+        }
+
+        return $bobot;
+    }
+
     public static function periode(): array
     {
         $p = DB::table('periods')->where('aktif', true)->first();
-        if (! $p) {
-            return ['id' => null, 'aktif' => false, 'nama' => '-', 'rentang' => '-'];
-        }
-        $rentang = Carbon::parse($p->mulai)->format('d/m/Y').' - '.Carbon::parse($p->selesai)->format('d/m/Y');
+        if (! $p) { return ['id' => null, 'aktif' => false, 'nama' => '-', 'rentang' => '-']; }$rentang = Carbon::parse($p->mulai)->format('d/m/Y').' - '.Carbon::parse($p->selesai)->format('d/m/Y');
 
-        return ['id' => $p->id, 'aktif' => true, 'nama' => $p->nama, 'rentang' => $rentang];
+        return ['id' => $p->id, 'aktif' => true, 'nama' => $p->nama, 'rentang' =>$rentang];
     }
 
     private static function karyawan(): object
@@ -36,22 +55,46 @@ class DataSikap
         $query = fn () => DB::table('employees')->join('divisions', 'divisions.id', '=', 'employees.division_id')
             ->select('employees.*', 'divisions.nama as divisi', 'divisions.skor_rata');
 
-        // Sebelum login tersambung, yang ditampilkan adalah karyawan contoh EMP-012.
         return (Auth::check() ? $query()->where('user_id', Auth::id())->first() : null)
             ?? $query()->where('kode', 'EMP-012')->firstOrFail();
     }
 
     private static function inisial(string $nama): string
     {
-        return strtoupper(implode('', array_map(fn ($k) => $k[0], array_slice(explode(' ', $nama), 0, 2))));
+        return strtoupper(implode('', array_map(fn ($k) => $k[0], array_slice(explode(' ',$nama), 0, 2))));
     }
 
     public static function pengguna(): array
     {
+        if (Auth::check() && EnsureHr::adalahHr(Auth::user())) {
+            $u = Auth::user();
+
+            return [
+                'id_karyawan' => null,
+                'inisial' => self::inisial($u->name ?? 'HR'),
+                'nama' => $u->name ?? 'Admin HR',
+                'peran' => 'HR Administrator',
+                'foto' => $u->foto ?? null,
+                'id' => $u->username ?? 'HR-001',
+                'jabatan' => 'HR Administrator',
+                'divisi' => 'Human Resources',
+                'rata_divisi' => 0.0,
+            ];
+        }
+
         $k = self::karyawan();
 
-        return ['id_karyawan' => $k->id, 'inisial' => self::inisial($k->nama), 'nama' => $k->nama, 'peran' => 'Karyawan', 'foto' => $k->foto ?? null,
-            'id' => $k->kode, 'jabatan' => $k->jabatan, 'divisi' => $k->divisi, 'rata_divisi' => (float) $k->skor_rata];
+        return [
+            'id_karyawan' => $k->id,
+            'inisial' => self::inisial($k->nama),
+            'nama' => $k->nama,
+            'peran' => 'Karyawan',
+            'foto' => $k->foto ?? null,
+            'id' => $k->kode,
+            'jabatan' => $k->jabatan,
+            'divisi' => $k->divisi,
+            'rata_divisi' => (float) $k->skor_rata,
+        ];
     }
 
     private static function tugas()
@@ -64,8 +107,13 @@ class DataSikap
         return self::tugas()->join('employees', 'employees.id', '=', 'assessments.dinilai_id')
             ->orderBy('assessments.id')
             ->get(['assessments.id', 'assessments.sumber', 'employees.nama', 'employees.jabatan', 'employees.foto'])
-            ->mapWithKeys(fn ($t) => [$t->id => ['inisial' => self::inisial($t->nama), 'nama' => $t->nama,
-                'sumber' => $t->sumber, 'jabatan' => $t->jabatan, 'foto' => $t->foto]])
+            ->mapWithKeys(fn ($t) => [$t->id => [
+                'inisial' => self::inisial($t->nama),
+                'nama' => $t->nama,
+                'sumber' => $t->sumber,
+                'jabatan' => $t->jabatan,
+                'foto' => $t->foto,
+            ]])
             ->all();
     }
 
@@ -74,12 +122,15 @@ class DataSikap
         return self::tugas()->where('status', 'selesai')->pluck('id')->all();
     }
 
-    /** Kunci array adalah id kompetensi pada database. */
     public static function kompetensi(): array
     {
         return DB::table('competencies')->orderBy('id')->get()
-            ->mapWithKeys(fn ($k) => [$k->id => ['nama' => $k->nama, 'bobot' => $k->bobot,
-                'target' => (float) $k->target, 'deskripsi' => $k->deskripsi]])
+            ->mapWithKeys(fn ($k) => [$k->id => [
+                'nama' => $k->nama,
+                'bobot' => $k->bobot,
+                'target' => (float) $k->target,
+                'deskripsi' => $k->deskripsi,
+            ]])
             ->all();
     }
 
@@ -88,9 +139,24 @@ class DataSikap
         return [1 => 'Belum Memenuhi', 2 => 'Perlu Pengembangan', 3 => 'Sesuai Standar', 4 => 'Di Atas Standar', 5 => 'Sangat Unggul'];
     }
 
-    /** Periode terakhir yang sudah ditutup, dipakai untuk laporan. */
+    /** Periode yang sudah dipublikasikan HR atau periode terakhir yang sudah ditutup. */
     public static function periodeLaporan(): ?object
     {
+        if (Schema::hasTable('rekap_laporan') && Schema::hasTable('periode')) {
+            $published = DB::table('rekap_laporan as r')
+                ->join('periode as p', 'r.id_periode', '=', 'p.id')
+                ->where('r.status_laporan', 'Published')
+                ->orderByDesc('p.tanggal_selesai')
+                ->value('p.nama_periode');
+
+            if ($published) {
+                $period = DB::table('periods')->where('nama',$published)->first();
+                if ($period) {
+                    return $period;
+                }
+            }
+        }
+
         return DB::table('periods')->where('aktif', false)->orderByDesc('selesai')->first();
     }
 
@@ -106,14 +172,16 @@ class DataSikap
             ->groupBy('sumber');
 
         $hasil = [];
-        foreach (array_keys(self::BOBOT_SUMBER) as $s) {
+        foreach (array_keys(self::bobotSumber()) as $s) {
             if (! isset($baris[$s])) {
                 continue;
             }
             $hasil[$s] = [
                 'jumlah' => $baris[$s]->unique('id')->count(),
-                'skor' => array_map(fn ($k) => (float) $baris[$s]->where('competency_id', $k)->avg('skor'),
-                    array_keys(self::kompetensi())),
+                'skor' => array_map(
+                    fn ($k) => (float)$baris[$s]->where('competency_id',$k)->avg('skor'),
+                    array_keys(self::kompetensi())
+                ),
             ];
         }
 
@@ -124,15 +192,13 @@ class DataSikap
     public static function skorKompetensi(array $sumber): array
     {
         $hasil = self::hasil();
-        $sumber = array_intersect($sumber, array_keys($hasil));
-        $total = array_sum(array_intersect_key(self::BOBOT_SUMBER, array_flip($sumber)));
-        $skor = [];
-        for ($i = 0; $i < 6; $i++) {
-            $jumlah = 0;
-            foreach ($sumber as $s) {
-                $jumlah += $hasil[$s]['skor'][$i] * self::BOBOT_SUMBER[$s];
+        $bobotSumber = self::bobotSumber();$sumber = array_intersect($sumber, array_keys($hasil));
+        $total = array_sum(array_intersect_key($bobotSumber, array_flip($sumber)));$skor = [];
+        for ($i = 0; $i < 6; $i++) {$jumlah = 0;
+            foreach ($sumber as$s) {
+                $jumlah +=$hasil[$s]['skor'][$i] * $bobotSumber[$s];
             }
-            $skor[] = $total ? round($jumlah / $total, 2) : 0;
+            $skor[] =$total ? round($jumlah / $total, 2) : 0;
         }
 
         return $skor;
@@ -140,10 +206,9 @@ class DataSikap
 
     public static function skorAkhir(): float
     {
-        $skor = self::skorKompetensi(array_keys(self::hasil()));
-        $total = 0;
-        foreach (array_values(self::kompetensi()) as $i => $k) {
-            $total += $skor[$i] * $k['bobot'] / 100;
+        $skor = self::skorKompetensi(array_keys(self::hasil()));$total = 0;
+        foreach (array_values(self::kompetensi()) as $i =>$k) {
+            $total +=$skor[$i] *$k['bobot'] / 100;
         }
 
         return round($total, 2);
@@ -157,20 +222,17 @@ class DataSikap
     {
         $hasil = self::hasil();
         $rata = fn ($s) => array_sum($hasil[$s]['skor']) / count($hasil[$s]['skor']);
-        $tampil = [];
-        $jumlah = 0;
+        $tampil = [];$jumlah = 0;
         $nilai = 0;
-        foreach (array_keys($hasil) as $s) {
-            $n = $hasil[$s]['jumlah'];
-            if (in_array($s, ['atasan', 'diri']) || $n >= self::MINIMAL_PENILAI) {
+        foreach (array_keys($hasil) as $s) {$n = $hasil[$s]['jumlah'];
+            if (in_array($s, ['atasan', 'diri']) ||$n >= self::MINIMAL_PENILAI) {
                 $tampil[self::NAMA_SUMBER[$s]] = round($rata($s), 2);
             } else {
-                $jumlah += $n;
-                $nilai += $rata($s) * $n;
+                $jumlah +=$n;
+                $nilai +=$rata($s) *$n;
             }
         }
-        if ($jumlah >= self::MINIMAL_PENILAI) {
-            $tampil['Rekan & Lainnya'] = round($nilai / $jumlah, 2);
+        if ($jumlah >= self::MINIMAL_PENILAI) {$tampil['Rekan & Lainnya'] = round($nilai / $jumlah, 2);
         }
 
         return $tampil;
