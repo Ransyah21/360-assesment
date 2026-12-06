@@ -6,6 +6,7 @@ use App\Support\DataSikap;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PenilaianController extends Controller
 {
@@ -23,7 +24,7 @@ class PenilaianController extends Controller
             'penugasan' => $penugasan,
             'selesai' => $selesai,
             'id' => $id,
-            'kompetensi' => DataSikap::kompetensi(),
+            'pertanyaan' => $id ? DataSikap::pertanyaan($penugasan[$id]['sumber']) : [],
             'level' => DataSikap::level(),
             'namaSumber' => DataSikap::NAMA_SUMBER,
         ]);
@@ -33,32 +34,49 @@ class PenilaianController extends Controller
     {
         abort_unless(DataSikap::periode()['aktif'], 403);
 
-        $rules = [
-            'penugasan' => ['required', Rule::in(array_keys(DataSikap::penugasan()))],
-            'saran' => ['nullable', 'string', 'max:2000'],
-        ];
-        foreach (array_keys(DataSikap::kompetensi()) as $no) {
+        $request->validate(['penugasan' => ['required', Rule::in(array_keys(DataSikap::penugasan()))]]);
+        $idTugas = (int) $request->input('penugasan');
+        $daftar = DataSikap::pertanyaan(DataSikap::penugasan()[$idTugas]['sumber']);
+
+        // Pastikan soal tidak berubah sejak halaman dibuka (misalnya HR menyunting bank soal).
+        $tanda = md5(json_encode(array_column($daftar, 'pertanyaan_id')));
+        if (! hash_equals($tanda, (string) $request->input('tanda'))) {
+            return back()->withErrors(['soal' => 'Daftar soal telah diperbarui. Muat ulang halaman, lalu isi kembali.']);
+        }
+
+        $rules = ['saran' => ['nullable', 'string', 'max:2000']];
+        foreach (array_keys($daftar) as $no) {
             $rules["skor.$no"] = ['required', 'integer', 'between:1,5'];
-            $rules["catatan.$no"] = ['required', 'string', 'max:2000'];
+            $rules["catatan.$no"] = ['nullable', 'string', 'max:2000'];
         }
         $data = $request->validate($rules);
 
-        DB::transaction(function () use ($data) {
+        $galat = [];
+        foreach ($daftar as $no => $q) {
+            if (DataSikap::catatanWajib((int) $data['skor'][$no], $q['wajib']) && trim((string) ($data['catatan'][$no] ?? '')) === '') {
+                $galat["catatan.$no"] = 'Catatan wajib diisi untuk skor ini.';
+            }
+        }
+        if ($galat) {
+            throw ValidationException::withMessages($galat);
+        }
+
+        DB::transaction(function () use ($idTugas, $daftar, $data) {
             // Hanya tugas yang masih menunggu yang dapat diisi.
-            $jumlah = DB::table('assessments')->where('id', $data['penugasan'])->where('status', 'menunggu')
+            $jumlah = DB::table('assessments')->where('id', $idTugas)->where('status', 'menunggu')
                 ->update(['status' => 'selesai', 'saran' => $data['saran'] ?? null, 'updated_at' => now()]);
             abort_if($jumlah === 0, 409, 'Penilaian ini sudah dikirim.');
 
-            foreach (array_keys(DataSikap::kompetensi()) as $no) {
+            foreach ($daftar as $no => $q) {
                 DB::table('assessment_scores')->insert([
-                    'assessment_id' => $data['penugasan'], 'competency_id' => $no,
-                    'skor' => $data['skor'][$no], 'catatan' => $data['catatan'][$no],
+                    'assessment_id' => $idTugas, 'competency_id' => $q['competency_id'], 'pertanyaan_id' => $q['pertanyaan_id'],
+                    'skor' => $data['skor'][$no], 'catatan' => trim((string) ($data['catatan'][$no] ?? '')),
                 ]);
             }
         });
 
         return redirect()->route('penilaian')
             ->with('sukses', 'Penilaian berhasil dikirim.')
-            ->with('terkirim', (int) $data['penugasan']);
+            ->with('terkirim', $idTugas);
     }
 }

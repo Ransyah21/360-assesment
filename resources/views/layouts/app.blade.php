@@ -131,12 +131,6 @@
                 {{ $periode['aktif'] ? 'Periode Aktif: '.$periode['nama'].' ('.$periode['rentang'].')' : 'Tidak Ada Periode Aktif' }}
             </span>
         </header>
-        @if (session('foto_sukses'))
-            <div class="rounded-xl bg-emerald-300 text-emerald-950 text-sm px-4 py-3" role="status">{{ session('foto_sukses') }}</div>
-        @endif
-        @error('foto')
-            <div class="rounded-xl bg-red-100 text-red-800 text-sm px-4 py-3" role="alert">{{ $message }}</div>
-        @enderror
         <main class="space-y-4">@yield('content')</main>
         <footer class="pt-2 text-center text-xs text-white/40">SIKAP · Sistem Informasi Kinerja &amp; Apresiasi Pegawai</footer>
     </div>
@@ -178,5 +172,6 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 }
 </script>
 @endverbatim
+    @include('partials.toast')
 </body>
 </html>

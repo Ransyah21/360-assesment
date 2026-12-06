@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Middleware\EnsureHr;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -33,12 +32,9 @@ class LoginController extends Controller
             DB::table('users')->where('id', $akun->id)->update(['percobaan_gagal' => 0]);
             $request->session()->regenerate();
 
-            // HR Admin langsung ke portal HR, karyawan ke dashboard biasa.
-            if (EnsureHr::adalahHr(Auth::user())) {
-                return redirect()->route('hr.dashboard');
-            }
+            $peran = \App\Http\Middleware\PastikanPeran::peranPengguna(Auth::user());
 
-            return redirect()->intended(route('dashboard'));
+            return redirect()->intended($peran === 'hr_admin' ? '/hr/dashboard' : route('dashboard'));
         }
 
         $pesan = 'Gagal masuk. Periksa kembali username dan kata sandi.';

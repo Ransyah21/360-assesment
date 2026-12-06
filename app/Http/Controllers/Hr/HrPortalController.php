@@ -372,10 +372,33 @@ class HrPortalController extends Controller
     public function kirimPengingat()
     {
         $this->syncDariPortalKaryawan();
-        $tertunda = DB::table('penugasan')->whereIn('status', ['Assigned', 'Draft'])->count();
-        $this->logAksi('Kirim Pengingat Massal', "Mengirim notifikasi pengingat ke {$tertunda} penugasan yang belum selesai.");
 
-        return back()->with('success', "Notifikasi pengingat berhasil dikirim untuk {$tertunda} form penilaian yang tertunda!");
+        $periodeAktif = DB::table('periode')->where('status', 'Active')->first()
+            ?? DB::table('periode')->orderByDesc('id')->first();
+
+        $tertunda = $periodeAktif
+            ? DB::table('penugasan')->where('id_periode', $periodeAktif->id)->whereIn('status', ['Assigned', 'Draft'])->count()
+            : 0;
+
+        $jumlahKaryawan = $periodeAktif
+            ? DB::table('penugasan')->where('id_periode', $periodeAktif->id)->whereIn('status', ['Assigned', 'Draft'])->distinct('id_penilai')->count('id_penilai')
+            : 0;
+
+        if (Schema::hasTable('periods')) {
+            if (! Schema::hasColumn('periods', 'pengingat_terakhir')) {
+                Schema::table('periods', function ($table) {
+                    $table->timestamp('pengingat_terakhir')->nullable();
+                });
+            }
+
+            DB::table('periods')->where('aktif', true)->update([
+                'pengingat_terakhir' => now(),
+            ]);
+        }
+
+        $this->logAksi('Kirim Pengingat Massal', "Mengirim notifikasi pengingat ke {$jumlahKaryawan} karyawan ({$tertunda} form tertunda).");
+
+        return back()->with('success', "Pengingat massal terkirim ke {$jumlahKaryawan} karyawan ({$tertunda} form belum selesai)!");
     }
 
     // 2. HALAMAN PERIODE & BOBOT
@@ -456,6 +479,81 @@ class HrPortalController extends Controller
         return back()->with('success', "Status periode {$periode->nama_periode} diubah menjadi {$statusBaru}.");
     }
 
+    /**
+     * Menyusun pasangan penilai-dinilai secara merata (tanpa acak).
+     * Hasil: daftar [id_penilai, id_dinilai, hubungan, sumber].
+     * Hubungan menunjukkan posisi PENILAI terhadap yang dinilai.
+     *
+     * - Self: setiap orang menilai dirinya.
+     * - Atasan/Bawahan: atasan menilai bawahan (Atasan), bawahan menilai atasan (Bawahan).
+     * - Rekan Setim: rotasi melingkar di divisi, tiap orang dinilai 2 rekan dan menilai 2 rekan.
+     *   Atasan tidak ikut karena sudah tercakup sebagai Atasan/Bawahan.
+     * - Lintas Divisi: tiap orang dinilai 2 orang dari divisi lain dengan pergeseran tetap,
+     *   sehingga beban setiap penilai seimbang.
+     */
+    private function susunPasangan(array $karyawan, int $jumlahSetim = 2, int $jumlahLintas = 2): array
+    {
+        usort($karyawan, fn ($a, $b) => [$a->id_divisi, $a->id] <=> [$b->id_divisi, $b->id]);
+        $karyawan = array_values($karyawan);
+        $total = count($karyawan);
+
+        $ukuranDivisi = array_count_values(array_map(fn ($k) => $k->id_divisi, $karyawan));
+        $geser = $ukuranDivisi ? max($ukuranDivisi) : 1;
+
+        $pasangan = [];
+        $sudah = [];
+        $tambah = function ($penilai, $dinilai, $hubungan, $sumber) use (&$pasangan, &$sudah) {
+            $kunci = $penilai->id.'-'.$dinilai->id;
+            if (isset($sudah[$kunci])) {
+                return;
+            }
+            $sudah[$kunci] = true;
+            $pasangan[] = [$penilai->id, $dinilai->id, $hubungan, $sumber];
+        };
+
+        $perDivisi = [];
+        foreach ($karyawan as $k) {
+            $perDivisi[$k->id_divisi][] = $k;
+        }
+
+        foreach ($karyawan as $posisi => $target) {
+            $tambah($target, $target, 'Self', 'diri');
+
+            $atasan = null;
+            foreach ($karyawan as $k) {
+                if ($k->id == $target->id_atasan) {
+                    $atasan = $k;
+                    break;
+                }
+            }
+            if ($atasan) {
+                $tambah($atasan, $target, 'Atasan', 'atasan');
+                $tambah($target, $atasan, 'Bawahan', 'bawahan');
+
+                // Rekan satu divisi: lingkar tanpa atasan, ambil yang berikutnya.
+                $lingkar = array_values(array_filter($perDivisi[$target->id_divisi] ?? [], fn ($k) => $k->id != $target->id_atasan));
+                $m = count($lingkar);
+                $idx = array_search($target->id, array_column($lingkar, 'id'));
+                for ($i = 1; $idx !== false && $i <= min($jumlahSetim, $m - 1); $i++) {
+                    $tambah($lingkar[($idx + $i) % $m], $target, 'Rekan Setim', 'setim');
+                }
+            }
+
+            // Lintas divisi: pergeseran tetap, lalu maju sampai ketemu orang divisi lain.
+            for ($j = 1; $j <= $jumlahLintas; $j++) {
+                for ($langkah = 0; $langkah < $total; $langkah++) {
+                    $calon = $karyawan[($posisi + $geser * $j + $langkah) % $total];
+                    if ($calon->id_divisi != $target->id_divisi && ! isset($sudah[$calon->id.'-'.$target->id])) {
+                        $tambah($calon, $target, 'Lintas Divisi', 'lintas');
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $pasangan;
+    }
+
     public function generateMatriks($idPeriode)
     {
         $periodeHr = DB::table('periode')->where('id', $idPeriode)->firstOrFail();
@@ -528,36 +626,8 @@ class HrPortalController extends Controller
             }
         };
 
-        foreach ($karyawan as $target) {
-            // 1. Diri Sendiri (Self)
-            $tambahTugas($target, $target, 'Self', 'diri');
-
-            // 2. Atasan Langsung & 3. Bawahan
-            if ($target->id_atasan && isset($karyawanById[$target->id_atasan])) {
-                $atasan = $karyawanById[$target->id_atasan];
-                $tambahTugas($atasan, $target, 'Atasan', 'atasan');
-                $tambahTugas($target, $atasan, 'Bawahan', 'bawahan');
-            }
-
-            // 4. Rekan Satu Divisi (maks 3)
-            $rekan = ($byDivisi[$target->id_divisi] ?? collect())
-                ->where('id', '!=', $target->id)
-                ->take(3);
-
-            foreach ($rekan as $r) {
-                $tambahTugas($r, $target, 'Rekan Setim', 'setim');
-            }
-
-            // 5. Rekan Lintas Divisi (maks 2)
-            $lintas = $karyawan
-                ->where('id_divisi', '!=', $target->id_divisi)
-                ->where('id', '!=', $target->id)
-                ->sortBy(fn ($item) => ($item->id + $target->id) % 7)
-                ->take(2);
-
-            foreach ($lintas as $l) {
-                $tambahTugas($l, $target, 'Lintas Divisi', 'lintas');
-            }
+        foreach ($this->susunPasangan($karyawan->all()) as [$idPenilai, $idDinilai, $hubungan, $sumber]) {
+            $tambahTugas($karyawanById[$idPenilai], $karyawanById[$idDinilai], $hubungan, $sumber);
         }
 
         DB::transaction(function () use ($insertPenugasan, $insertAssessments) {

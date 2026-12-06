@@ -7,7 +7,7 @@
     <div class="rounded-xl bg-emerald-300 text-emerald-950 text-sm px-4 py-3" role="status">{{ session('sukses') }}</div>
 @endif
 @if ($errors->any())
-    <div class="rounded-xl bg-red-100 text-red-800 text-sm px-4 py-3" role="alert">Lengkapi isian yang kosong.</div>
+    <div class="rounded-xl bg-red-100 text-red-800 text-sm px-4 py-3" role="alert">{{ $errors->first('soal') ?: 'Lengkapi isian yang kosong.' }}</div>
 @endif
 
 @if (! \App\Support\DataSikap::periode()['aktif'])
@@ -17,18 +17,48 @@
 @else
 @php
     $orang = $penugasan[$id];
-    $akhir = count($kompetensi) + 1;
+    $akhir = count($pertanyaan) + 1;
     $lama = (int) old('penugasan') === $id;
 @endphp
-<section class="panel">
-    <h2 class="text-sm font-semibold mb-2">Pilih Karyawan yang Akan Dinilai</h2>
-    <div class="flex gap-2 overflow-x-auto pb-2">
-        @foreach ($penugasan as $no => $p)
-            @continue(in_array($no, $selesai))
-            <a href="{{ route('penilaian', ['id' => $no]) }}" class="shrink-0 max-w-56 rounded-xl border px-4 py-3 {{ $no === $id ? 'border-teal-300 bg-white/15' : 'border-white/10 bg-white/5' }}">
-                <div class="truncate text-sm font-semibold">{{ $p['nama'] }}</div>
-                <div class="text-xs text-white/60">{{ $namaSumber[$p['sumber']] }}</div>
-            </a>
+@php
+    // Sumber pada data = posisi penilai terhadap yang dinilai.
+    // Pada daftar tugas, label ditulis dari sudut pandang penilai.
+    $labelTugas = [
+        'diri' => 'Diri Sendiri', 'bawahan' => 'Atasan Anda', 'setim' => 'Rekan Satu Divisi',
+        'atasan' => 'Bawahan Anda', 'lintas' => 'Rekan Lintas Divisi',
+    ];
+    $urutan = ['diri', 'bawahan', 'setim', 'atasan', 'lintas'];
+    $kelompok = collect($penugasan)->groupBy('sumber');
+@endphp
+<section class="panel space-y-3">
+    <h2 class="text-sm font-semibold">Pilih Karyawan yang Akan Dinilai</h2>
+    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        @foreach ($urutan as $kunci)
+            @continue(! $kelompok->has($kunci))
+            @php
+                $daftar = $kelompok[$kunci];
+                $sudah = $daftar->keys()->intersect($selesai)->count();
+            @endphp
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-3">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                    <h3 class="text-xs font-bold text-teal-200">{{ $labelTugas[$kunci] }}</h3>
+                    <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $sudah === $daftar->count() ? 'bg-emerald-300 text-emerald-950' : 'bg-white/10' }}">{{ $sudah }}/{{ $daftar->count() }}</span>
+                </div>
+                <div class="space-y-2">
+                    @foreach ($daftar as $no => $p)
+                        @if (in_array($no, $selesai))
+                            <div class="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs text-white/50">
+                                <span>✓</span><span class="truncate">{{ $p['nama'] }}</span>
+                            </div>
+                        @else
+                            <a href="{{ route('penilaian', ['id' => $no]) }}" class="block rounded-xl border px-3 py-2 {{ $no === $id ? 'border-teal-300 bg-white/20' : 'border-white/10 bg-white/5 hover:bg-white/10' }}">
+                                <div class="truncate text-sm font-semibold">{{ $p['nama'] }}</div>
+                                <div class="truncate text-[11px] text-white/60">{{ $p['jabatan'] }}</div>
+                            </a>
+                        @endif
+                    @endforeach
+                </div>
+            </div>
         @endforeach
     </div>
 </section>
@@ -40,7 +70,7 @@
         <span class="size-12 rounded-xl bg-teal-300 text-teal-950 font-bold grid place-items-center">{{ $orang['inisial'] }}</span>
     @endif
     <div class="flex-1 min-w-48">
-        <div class="text-xs text-teal-200">{{ $namaSumber[$orang['sumber']] }}</div>
+        <div class="text-xs text-teal-200">{{ $labelTugas[$orang['sumber']] }}</div>
         <div class="text-lg font-semibold">{{ $orang['nama'] }}</div>
         <div class="text-xs text-white/60">{{ $orang['jabatan'] }}</div>
     </div>
@@ -54,7 +84,7 @@
     @for ($no = 1; $no <= $akhir; $no++)
         <button type="button" data-tab="{{ $no }}" class="shrink-0 xl:flex-1 xl:shrink text-left rounded-xl bg-white/5 border border-white/10 px-4 py-3">
             <span class="block text-[10px] text-teal-200">BAGIAN {{ $no }} <span data-status="{{ $no }}"></span></span>
-            <span class="block text-xs font-semibold">{{ $kompetensi[$no]['nama'] ?? 'Saran & Apresiasi' }}</span>
+            <span class="block text-xs font-semibold">{{ $pertanyaan[$no]['kompetensi'] ?? 'Saran & Apresiasi' }}</span>
         </button>
     @endfor
 </nav>
@@ -62,28 +92,36 @@
 <form id="formNilai" method="POST" action="{{ route('penilaian.store') }}" novalidate class="panel rounded-2xl bg-slate-100 text-slate-900 p-4 lg:p-6">
     @csrf
     <input type="hidden" name="penugasan" value="{{ $id }}">
-    @foreach ($kompetensi as $no => $k)
-        <div data-panel="{{ $no }}" class="panel space-y-4">
+    <input type="hidden" name="tanda" value="{{ md5(json_encode(array_column($pertanyaan, 'pertanyaan_id'))) }}">
+    @foreach ($pertanyaan as $no => $q)
+        <div data-panel="{{ $no }}" data-wajib="{{ $q['wajib'] ? 1 : 0 }}" class="panel space-y-4">
             <div>
-                <h2 class="text-xl font-bold">{{ $k['nama'] }}</h2>
-                <p class="text-sm text-slate-600">{{ $k['deskripsi'] }}</p>
+                <span class="rounded-full bg-emerald-900 px-3 py-1 text-[10px] font-bold text-white">{{ strtoupper($q['kompetensi']) }}</span>
+                <h2 class="mt-2 text-xl font-bold">{{ $q['teks'] }}</h2>
             </div>
             <fieldset>
                 <legend class="text-sm font-bold mb-2">Pilih Tingkat Penilaian (1–5)</legend>
-                <div class="grid sm:grid-cols-5 gap-2">
+                <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
                     @foreach ($level as $n => $label)
                         <label class="cursor-pointer rounded-xl bg-white border-2 border-transparent p-3 has-checked:border-emerald-700 has-checked:bg-emerald-50 has-focus-visible:outline-2">
                             <input type="radio" class="sr-only" name="skor[{{ $no }}]" value="{{ $n }}" @checked($lama && old("skor.$no") == $n)>
                             <span class="block text-sm font-bold">Level {{ $n }}</span>
                             <span class="block text-amber-500 text-xs">{{ str_repeat('★', $n) }}</span>
-                            <span class="block text-xs text-slate-500">{{ $label }}</span>
+                            <span class="block text-xs font-semibold text-slate-600">{{ $label }}</span>
+                            @if ($q['rubrik'][$n])
+                                <span class="mt-1 block text-xs leading-snug text-slate-500">{{ $q['rubrik'][$n] }}</span>
+                            @endif
                         </label>
                     @endforeach
                 </div>
             </fieldset>
             <label class="block">
-                <span class="text-sm font-bold">Catatan dan Bukti Perilaku Nyata <span class="text-red-600">*</span></span>
+                <span class="flex flex-wrap justify-between gap-1 text-sm font-bold">
+                    <span>Catatan dan Bukti Perilaku Nyata <span data-bintang="{{ $no }}" class="text-red-600" hidden>*</span></span>
+                    <span class="text-xs font-normal text-slate-500" data-petunjuk="{{ $no }}">{{ $q['wajib'] ? 'Wajib diisi untuk soal ini' : 'Wajib diisi bila memilih skor 1 atau 5' }}</span>
+                </span>
                 <textarea name="catatan[{{ $no }}]" rows="4" maxlength="2000" placeholder="Tuliskan contoh perilaku yang Anda amati" class="mt-2 w-full rounded-xl bg-white p-3 text-sm">{{ $lama ? old("catatan.$no") : '' }}</textarea>
+                @error("catatan.$no")<span class="mt-1 block text-xs text-red-700">{{ $message }}</span>@enderror
             </label>
         </div>
     @endforeach
@@ -110,13 +148,16 @@
 const form = document.getElementById('formNilai');
 const pesan = document.getElementById('pesan');
 const KUNCI = 'draf-sikap-' + @json($id);
-const INTI = @json(array_keys($kompetensi));
+const INTI = @json(array_keys($pertanyaan));
 const AKHIR = INTI.length + 1;
 let aktif = 1;
 const skor = n => form.querySelector(`[name="skor[${n}]"]:checked`);
-const lengkap = n => Boolean(skor(n) && form.querySelector(`[name="catatan[${n}]"]`).value.trim());
+const panel = n => form.querySelector(`[data-panel="${n}"]`);
+const perluCatatan = n => panel(n).dataset.wajib === '1' || ['1', '5'].includes(skor(n)?.value);
+const lengkap = n => Boolean(skor(n)) && (!perluCatatan(n) || Boolean(form.querySelector(`[name="catatan[${n}]"]`).value.trim()));
 
 function perbarui() {
+    INTI.forEach(n => document.querySelector(`[data-bintang="${n}"]`).hidden = !perluCatatan(n));
     INTI.forEach(n => document.querySelector(`[data-status="${n}"]`).textContent = lengkap(n) ? '✓' : '');
     const jumlah = INTI.filter(lengkap).length;
     document.getElementById('teksProgres').textContent = `${jumlah}/${INTI.length}`;
@@ -139,7 +180,7 @@ document.querySelectorAll('[data-tab]').forEach(t => t.onclick = () => buka(Numb
 document.getElementById('btnPrev').onclick = () => buka(aktif - 1);
 document.getElementById('btnNext').onclick = () => {
     if (aktif < AKHIR) {
-        if (!lengkap(aktif)) return pesan.textContent = 'Pilih tingkat penilaian dan isi catatan terlebih dahulu.';
+        if (!lengkap(aktif)) return pesan.textContent = (skor(aktif) ? 'Catatan wajib diisi untuk skor ini.' : 'Pilih tingkat penilaian terlebih dahulu.');
         return buka(aktif + 1);
     }
     const kurang = INTI.find(n => !lengkap(n));
