@@ -124,28 +124,6 @@
             @include('partials.foto-profil', ['posisi' => 'top-full right-0 mt-2'])
         </div>
 
-        @if (session('foto_sukses'))
-            <div class="rounded-xl bg-emerald-300 text-emerald-950 text-sm font-semibold px-4 py-3" role="status">{{ session('foto_sukses') }}</div>
-        @endif
-
-        @error('foto')
-            <div class="rounded-xl bg-red-100 text-red-800 text-sm font-semibold px-4 py-3" role="alert">{{ $message }}</div>
-        @enderror
-
-        @if(session('success'))
-            <div class="rounded-xl bg-emerald-300 text-emerald-950 text-sm font-semibold px-4 py-3 flex items-center justify-between" role="status">
-                <span>{{ session('success') }}</span>
-                <button type="button" onclick="this.parentElement.remove()" class="font-bold px-2 cursor-pointer">✕</button>
-            </div>
-        @endif
-
-        @if(session('error') || $errors->any())
-            <div class="rounded-xl bg-red-100 text-red-800 text-sm font-semibold px-4 py-3 flex items-center justify-between" role="alert">
-                <span>{{ session('error') ?? $errors->first() }}</span>
-                <button type="button" onclick="this.parentElement.remove()" class="font-bold px-2 cursor-pointer">✕</button>
-            </div>
-        @endif
-
         <main class="space-y-4">@yield('content')</main>
 
         <footer class="pt-2 text-center text-xs text-white/40">SIKAP · Sistem Informasi Kinerja &amp; Apresiasi Pegawai</footer>
@@ -170,5 +148,6 @@ document.addEventListener('click', e => tutupMenuFoto(e.target));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tutupMenuFoto(null); });
 </script>
 @stack('scripts')
+    @include('partials.toast')
 </body>
 </html>

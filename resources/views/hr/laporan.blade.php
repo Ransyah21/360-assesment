@@ -2,170 +2,173 @@
 @section('title', 'Rekap Laporan 360° & Publikasi')
 
 @section('content')
-<div class="px-8 pt-6 pb-8 text-white">
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-            <p class="text-[11px] uppercase tracking-wider text-emerald-300 font-bold">• Modul Pelaporan, Kalibrasi & Tindak Lanjut IDP</p>
-            <h1 class="text-2xl font-bold mt-1">Rekap Laporan 360° & Publikasi Individual</h1>
-            <p class="text-xs text-emerald-100/75 mt-1">Hitung agregasi skor dengan perlindungan anonimitas (&lt; 3 rater digabung ke "Rekan & Lainnya"), kelola IDP 6 pekan, dan publikasikan rapor.</p>
-        </div>
-        <div class="flex flex-wrap gap-2.5">
-            <form action="{{ route('hr.laporan.hitung') }}" method="POST">
-                @csrf
-                <button type="submit" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-lg">
-                    🔄 Hitung Ulang Skor (BR-08)
-                </button>
-            </form>
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
+    <div>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-teal-300">Pelaporan, Kalibrasi &amp; Tindak Lanjut IDP</span>
+        <h1 class="text-2xl font-bold tracking-tight mt-0.5">Rekap Laporan 360° &amp; Publikasi</h1>
+        <p class="text-xs text-white/70 mt-1">Hitung agregasi skor dengan perlindungan anonimitas (&lt; 3 rater digabung ke "Rekan &amp; Lainnya") dan kelola IDP 6 pekan.</p>
+    </div>
 
-            <a href="{{ route('hr.laporan.export') }}" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15">
-                📥 Unduh Rekap CSV
-            </a>
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <form action="{{ route('hr.laporan.hitung') }}" method="POST">
+            @csrf
+            <button type="submit" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-amber-300 hover:bg-amber-200 text-amber-950 shadow-lg cursor-pointer">
+                <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                Hitung Ulang Skor
+            </button>
+        </form>
 
-            <form action="{{ route('hr.laporan.publikasi') }}" method="POST">
-                @csrf
-                <button type="submit" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-lg">
-                    🚀 Publikasikan Semua Laporan
-                </button>
-            </form>
-        </div>
+        <a href="{{ route('hr.laporan.export') }}" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 border border-white/15 text-white">
+            <svg class="size-4 text-teal-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Unduh CSV
+        </a>
+
+        <form action="{{ route('hr.laporan.publikasi') }}" method="POST">
+            @csrf
+            <button type="submit" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-teal-300 hover:bg-teal-200 text-teal-950 shadow-lg cursor-pointer">
+                <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                Publikasikan Semua
+            </button>
+        </form>
     </div>
 </div>
 
-<div class="bg-slate-50 rounded-t-3xl px-8 py-8 min-h-screen">
-    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
-        <div class="flex justify-between items-center mb-5">
-            <div>
-                <h2 class="text-base font-bold text-slate-900">Rekapitulasi Skor Akhir 360° & Status IDP</h2>
-                <p class="text-xs text-slate-500">Klik tombol "Hitung Ulang Skor (BR-08)" di atas jika data penilaian baru masuk.</p>
-            </div>
-        </div>
+<section class="panel rounded-2xl bg-slate-100 text-slate-900 p-5 lg:p-6">
+    <div class="mb-4">
+        <h2 class="text-base font-bold text-slate-900">Rekapitulasi Skor Akhir 360° &amp; Status IDP</h2>
+        <p class="text-xs text-slate-500">Klik tombol "Hitung Ulang Skor" di atas setiap kali ada data penilaian baru dari karyawan.</p>
+    </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                    <tr class="border-b border-slate-200 text-[11px] uppercase text-slate-400 font-bold">
-                        <th class="py-3 px-3">Karyawan & Jabatan</th>
-                        <th class="py-3 px-3">Divisi</th>
-                        <th class="py-3 px-3">Self vs Lainnya</th>
-                        <th class="py-3 px-3">Skor Akhir 360°</th>
-                        <th class="py-3 px-3">Status & IDP (6 Pekan)</th>
-                        <th class="py-3 px-3 text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @foreach($karyawanList as $r)
-                    <tr class="hover:bg-slate-50">
-                        <td class="py-3.5 px-3">
-                            <p class="font-bold text-slate-900">{{ $r->nama_lengkap }}</p>
-                            <p class="text-[11px] text-slate-400">{{ $r->jabatan }}</p>
-                        </td>
-                        <td class="py-3.5 px-3 font-semibold text-slate-600">{{ $r->nama_divisi }}</td>
-                        <td class="py-3.5 px-3 text-slate-600">
-                            @if($r->id_rekap)
-                                Self: <strong>{{ $r->skor_self }}</strong> • Lainnya: <strong>{{ $r->skor_others }}</strong>
-                                <span class="text-[10px] {{ $r->gap_skor > 0.30 ? 'text-rose-600 font-bold' : 'text-slate-400' }}">(Gap {{ $r->gap_skor }})</span>
-                            @else
-                                <span class="text-slate-400 italic">Belum dikalkulasi</span>
-                            @endif
-                        </td>
-                        <td class="py-3.5 px-3 font-extrabold text-sm text-slate-900">
-                            {{ $r->total_skor_akhir ?? '—' }}
-                        </td>
-                        <td class="py-3.5 px-3 space-x-1">
-                            @if($r->id_rekap)
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $r->status_laporan === 'Published' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' }}">
-                                    {{ $r->status_laporan }}
+    <div class="overflow-x-auto rounded-xl bg-white border border-slate-200/70">
+        <table class="w-full text-left border-collapse text-xs">
+            <thead>
+                <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] uppercase text-slate-500 font-bold">
+                    <th class="py-3 px-4">Karyawan &amp; Jabatan</th>
+                    <th class="py-3 px-4">Divisi</th>
+                    <th class="py-3 px-4">Self vs Lainnya</th>
+                    <th class="py-3 px-4">Skor Akhir 360°</th>
+                    <th class="py-3 px-4">Status &amp; IDP (6 Pekan)</th>
+                    <th class="py-3 px-4 text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @foreach($karyawanList as $r)
+                <tr class="hover:bg-slate-50/80">
+                    <td class="py-3.5 px-4">
+                        <p class="font-bold text-slate-900">{{ $r->nama_lengkap }}</p>
+                        <p class="text-[11px] text-slate-400">{{ $r->jabatan }}</p>
+                    </td>
+                    <td class="py-3.5 px-4 font-semibold text-slate-600">{{ $r->nama_divisi }}</td>
+                    <td class="py-3.5 px-4 text-slate-600">
+                        @if($r->id_rekap)
+                            Self: <strong>{{ $r->skor_self }}</strong> · Lainnya: <strong>{{ $r->skor_others }}</strong>
+                            <span class="text-[10px] {{ $r->gap_skor > 0.30 ? 'text-rose-600 font-bold' : 'text-slate-400' }}">(Gap {{ $r->gap_skor }})</span>
+                        @else
+                            <span class="text-slate-400 italic">Belum dikalkulasi</span>
+                        @endif
+                    </td>
+                    <td class="py-3.5 px-4 font-extrabold text-sm text-slate-900">
+                        {{ $r->total_skor_akhir ?? '—' }}
+                    </td>
+                    <td class="py-3.5 px-4 space-x-1">
+                        @if($r->id_rekap)
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold {{ $r->status_laporan === 'Published' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
+                                {{ $r->status_laporan }}
+                            </span>
+                            @if($r->status_idp && $r->status_idp !== 'Not Required')
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
+                                    IDP ({{ $r->status_idp }})
                                 </span>
-                                @if($r->status_idp && $r->status_idp !== 'Not Required')
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
-                                        ⚠ IDP ({{ $r->status_idp }})
-                                    </span>
-                                @endif
-                            @else
-                                <span class="text-[11px] text-slate-400">Menunggu Kalkulasi</span>
                             @endif
-                        </td>
-                        <td class="py-3.5 px-3 text-right space-x-1">
-                            @if($r->id_rekap)
-                                <button onclick='bukaModalKalibrasi(@json($r))'
-                                        class="px-3 py-1.5 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-semibold text-[11px]">
-                                    📄 Kalibrasi & 1-on-1
+                        @else
+                            <span class="text-[11px] text-slate-400">Menunggu Kalkulasi</span>
+                        @endif
+                    </td>
+                    <td class="py-3.5 px-4 text-right">
+                        @if($r->id_rekap)
+                            <div class="inline-flex items-center justify-end gap-1.5">
+                                <button type="button" onclick='bukaModalKalibrasi(@json($r))'
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 text-white font-semibold text-[11px] cursor-pointer">
+                                    <svg class="size-3.5 text-teal-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                    Kalibrasi &amp; 1-on-1
                                 </button>
                                 <a href="{{ route('hr.laporan.cetak', $r->id_rekap) }}" target="_blank"
-                                   class="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-[11px]">
-                                    🖨 PDF
+                                   class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-[11px]">
+                                    <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                    PDF
                                 </a>
-                            @else
-                                <span class="text-[11px] text-slate-400">Klik Hitung Ulang</span>
-                            @endif
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
+                            </div>
+                        @else
+                            <span class="text-[11px] text-slate-400">Klik Hitung Ulang</span>
+                        @endif
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
     </div>
-</div>
+</section>
 
-<!-- MODAL KALIBRASI & SESI 1-ON-1 / IDP -->
-<div id="modalKalibrasi" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50">
-    <form id="formKalibrasi" method="POST" class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
+<div id="modalKalibrasi" class="fixed inset-0 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+    <form id="formKalibrasi" method="POST" class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 text-slate-900">
         @csrf
-        <div class="flex justify-between items-start border-b pb-3">
+        <div class="flex justify-between items-start border-b border-slate-200 pb-3">
             <div>
-                <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">RAPOR 360° & ANONIMITAS BR-08</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">RAPOR 360° &amp; ANONIMITAS TERJAGA</span>
                 <h3 id="kalNama" class="text-lg font-bold text-slate-900 mt-1">Nama Karyawan</h3>
                 <p id="kalPemicuIdp" class="text-xs text-rose-600 font-semibold"></p>
             </div>
-            <button type="button" onclick="document.getElementById('modalKalibrasi').classList.add('hidden')" class="text-slate-400 font-bold text-lg">✕</button>
+            <button type="button" onclick="document.getElementById('modalKalibrasi').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">✕</button>
         </div>
 
         <div class="grid grid-cols-3 gap-3 text-center text-xs">
-            <div class="p-3 rounded-xl bg-slate-50 border">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <p class="text-slate-500">Skor Self</p>
                 <p id="kalSelf" class="text-xl font-extrabold text-slate-800">0.00</p>
             </div>
             <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                <p class="text-emerald-700">Skor Akhir 360°</p>
-                <p id="kalTotal" class="text-xl font-extrabold text-emerald-800">0.00</p>
+                <p class="text-emerald-800 font-semibold">Skor Akhir 360°</p>
+                <p id="kalTotal" class="text-xl font-extrabold text-emerald-900">0.00</p>
             </div>
-            <div class="p-3 rounded-xl bg-slate-50 border">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <p class="text-slate-500">Skor Penilai Lain</p>
                 <p id="kalOthers" class="text-xl font-extrabold text-slate-800">0.00</p>
             </div>
         </div>
 
-        <!-- Breakdown Sumber Anonim -->
-        <div class="border rounded-xl overflow-hidden text-xs">
-            <div class="bg-slate-100 px-4 py-2 font-bold text-slate-700">Agregasi Sumber Penilai (Privasi Threshold 3 Terjaga)</div>
-            <div id="kalBreakdown" class="divide-y"></div>
+        <div class="border border-slate-200 rounded-xl overflow-hidden text-xs">
+            <div class="bg-slate-100 px-4 py-2 font-bold text-slate-700">Agregasi Sumber Penilai (Privasi Minimal 3 Penilai Terjaga)</div>
+            <div id="kalBreakdown" class="divide-y divide-slate-100"></div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div>
                 <label class="font-bold block mb-1">Status Rapor</label>
-                <select id="kalStatus" name="status_laporan" class="w-full border rounded-lg p-2 bg-white">
+                <select id="kalStatus" name="status_laporan" class="w-full border border-slate-300 rounded-xl p-2.5 bg-white">
                     <option value="HR Review">HR Review</option>
                     <option value="Published">Published (Rilis ke Karyawan)</option>
                 </select>
             </div>
             <div>
                 <label class="font-bold block mb-1">Jadwal Sesi 1-on-1 (Opsional)</label>
-                <input type="datetime-local" id="kalJadwal" name="jadwal_1on1" class="w-full border rounded-lg p-2">
+                <input type="datetime-local" id="kalJadwal" name="jadwal_1on1" class="w-full border border-slate-300 rounded-xl p-2.5">
             </div>
             <div class="md:col-span-2">
                 <label class="font-bold block mb-1">Catatan Kalibrasi HR</label>
-                <textarea id="kalCatatan" name="catatan_kalibrasi" rows="2" class="w-full border rounded-lg p-2" placeholder="Tulis catatan kalibrasi hasil 360°..."></textarea>
+                <textarea id="kalCatatan" name="catatan_kalibrasi" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5" placeholder="Tulis catatan kalibrasi hasil 360°..."></textarea>
             </div>
             <div class="md:col-span-2">
                 <label class="font-bold block mb-1">Rencana Aksi IDP (6 Pekan)</label>
-                <textarea id="kalRencana" name="rencana_aksi" rows="2" class="w-full border rounded-lg p-2" placeholder="Isi target pengembangan 6 pekan bersama atasan langsung..."></textarea>
+                <textarea id="kalRencana" name="rencana_aksi" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5" placeholder="Isi target pengembangan 6 pekan bersama atasan langsung..."></textarea>
             </div>
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="document.getElementById('modalKalibrasi').classList.add('hidden')" class="px-4 py-2 rounded-lg border text-xs">Tutup</button>
-            <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold">💾 Simpan Kalibrasi & Jadwal 1-on-1</button>
+            <button type="button" onclick="document.getElementById('modalKalibrasi').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold cursor-pointer">Tutup</button>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-950 text-white text-xs font-bold cursor-pointer">
+                <svg class="size-3.5 text-teal-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                Simpan Kalibrasi &amp; Jadwal 1-on-1
+            </button>
         </div>
     </form>
 </div>
@@ -174,7 +177,7 @@
     function bukaModalKalibrasi(data) {
         document.getElementById('formKalibrasi').action = '/hr/laporan/' + data.id_rekap + '/kalibrasi';
         document.getElementById('kalNama').innerText = data.nama_lengkap + ' — ' + data.jabatan;
-        document.getElementById('kalPemicuIdp').innerText = data.pemicu ? '⚠ Pemicu IDP Otomatis: ' + data.pemicu : '';
+        document.getElementById('kalPemicuIdp').innerText = data.pemicu ? 'Pemicu IDP Otomatis: ' + data.pemicu : '';
         document.getElementById('kalSelf').innerText = data.skor_self;
         document.getElementById('kalTotal').innerText = data.total_skor_akhir;
         document.getElementById('kalOthers').innerText = data.skor_others;
@@ -194,7 +197,7 @@
                          </div>`;
             });
         } else {
-            html = '<div class="px-4 py-2 text-slate-400">Belum ada breakdown sumber.</div>';
+            html = '<div class="px-4 py-2 text-slate-400">Belum ada rincian sumber.</div>';
         }
         document.getElementById('kalBreakdown').innerHTML = html;
 
