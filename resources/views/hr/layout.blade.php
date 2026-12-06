@@ -1,110 +1,174 @@
+@php
+    $pengguna = \App\Support\DataSikap::pengguna();
+    $logo = file_exists(public_path('images/logo-sikap.png'));
+    $menuHr = [
+        ['hr.dashboard', 'Dashboard HR', 'Dashboard', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', request()->routeIs('hr.dashboard')],
+        ['hr.periode', 'Periode & Kuesioner', 'Periode', 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', request()->routeIs('hr.periode') || request()->routeIs('hr.kuesioner')],
+        ['hr.kompetensi', 'Matriks Kompetensi', 'Kompetensi', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4', request()->routeIs('hr.kompetensi')],
+        ['hr.laporan', 'Rekap Laporan 360', 'Laporan', 'M6 3h9l4 4v14H6zM9 17v-3M12 17v-6M15 17v-4', request()->routeIs('hr.laporan')],
+    ];
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Portal HR Administrator') — SIKAP</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>@yield('title', 'Dashboard HR') - SIKAP</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    @verbatim
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
-        .bg-sikap-sidebar { background-color: #1E3D37; }
-        .bg-sikap-hero { background: linear-gradient(135deg, #16302B 0%, #244D44 100%); }
-        .glass-card {
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.14);
+        body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+        body { background: radial-gradient(at 70% 0%, #2f5d54, #16302b 55%, #122622) fixed; }
+        .bg-white, .bg-slate-50, .bg-slate-100 { color: #0f172a; }
+        [hidden] { display: none !important; }
+        @media (prefers-reduced-motion: no-preference) {
+            @view-transition { navigation: auto; }
+            #sisi { view-transition-name: sisi; }
+            #bawah { view-transition-name: bawah; }
+            ::view-transition-old(root) { animation: pudar .15s ease forwards; }
+            ::view-transition-new(root) { animation: naik .35s ease; }
+            .kartu, .panel { animation: naik .5s ease backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+            .kartu { transition: translate .2s, box-shadow .2s; }
+            a, button { transition: background-color .2s, scale .1s; }
+            button:active, a:active { scale: .97; }
         }
+        .nama-sikap { background: linear-gradient(100deg, #7fe3d6 20%, #fff 40%, #c4c9c9 60%, #7fe3d6 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .cahaya { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+        .cahaya i { position: absolute; width: 45vmax; height: 45vmax; border-radius: 50%; background: radial-gradient(circle, rgb(45 212 191 / .22), transparent 65%); top: -15vmax; right: -10vmax; }
+        .cahaya i + i { top: auto; right: auto; bottom: -20vmax; left: -10vmax; background: radial-gradient(circle, rgb(163 230 53 / .12), transparent 65%); }
+        @media (prefers-reduced-motion: no-preference) {
+            .nama-sikap { animation: kilau 5s linear infinite; }
+            .logo { animation: putar .9s cubic-bezier(.3,1.6,.5,1) backwards, melayang 3.5s 1s ease-in-out infinite; }
+            .cahaya i { animation: gerak 14s ease-in-out infinite alternate; }
+            .cahaya i + i { animation-duration: 18s; animation-direction: alternate-reverse; }
+            #sisi nav a { animation: geser .5s ease backwards; }
+            #sisi nav a:nth-child(2) { animation-delay: .07s; }
+            #sisi nav a:nth-child(3) { animation-delay: .14s; }
+            #sisi nav a:nth-child(4) { animation-delay: .21s; }
+            #sisi nav a:hover svg, #bawah a:active svg { animation: goyang .5s ease; }
+            details[open] .isi-menu { animation: naik .25s ease; }
+        }
+        @keyframes kilau { to { background-position: -250% 0; } }
+        @keyframes putar { from { opacity: 0; rotate: -180deg; scale: .3; } }
+        @keyframes melayang { 50% { translate: 0 -4px; } }
+        @keyframes gerak { to { transform: translate(-12vmax, 10vmax) scale(1.25); } }
+        @keyframes geser { from { opacity: 0; transform: translateX(-20px); } }
+        @keyframes goyang { 30% { rotate: -14deg; } 65% { rotate: 10deg; } }
+        @media (hover: hover) { .kartu:hover { translate: 0 -3px; box-shadow: 0 10px 25px rgb(0 0 0 / .2); } }
+        @keyframes naik { from { opacity: 0; transform: translateY(14px); } }
+        @keyframes pudar { to { opacity: 0; } }
     </style>
+    @endverbatim
 </head>
-<body class="bg-slate-100 text-slate-800 antialiased">
+<body class="min-h-dvh text-white antialiased">
+<div class="cahaya" aria-hidden="true"><i></i><i></i></div>
 
-<div class="flex min-h-screen">
-    <!-- SIDEBAR KIRI -->
-    <aside class="w-64 bg-sikap-sidebar text-white flex flex-col justify-between shrink-0 border-r border-emerald-900/50">
-        <div>
-            <div class="p-6 flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 font-bold text-lg">
-                    ✦
-                </div>
-                <span class="text-xl font-extrabold tracking-wide text-white">SIKAP</span>
+<div class="mx-auto max-w-[1600px] flex gap-5 p-4 pb-24 lg:p-5">
+    <!-- SIDEBAR KIRI (Identik dengan Karyawan) -->
+    <aside id="sisi" class="hidden lg:flex flex-col w-64 shrink-0 sticky top-5 h-[calc(100dvh-2.5rem)] overflow-y-auto rounded-3xl bg-white/5 border border-white/10 p-5">
+        <a href="{{ route('hr.dashboard') }}" class="block pb-5 border-b border-white/10">
+            <span class="flex items-center gap-3">
+                @if ($logo)
+                    <img src="{{ asset('images/logo-sikap.png') }}" alt="" class="logo size-12 object-contain">
+                @else
+                    <span class="size-12 rounded-2xl bg-teal-700 grid place-items-center text-2xl font-black">S</span>
+                @endif
+                <span class="nama-sikap text-3xl font-extrabold tracking-wide">SIKAP</span>
+            </span>
+            <span class="mt-3 block text-xs leading-relaxed text-white/70">Sistem Informasi Kinerja &amp; Apresiasi Pegawai</span>
+        </a>
+
+        <nav class="mt-5 space-y-2" aria-label="Menu HR">
+            @foreach ($menuHr as [$rute, $label, $pendek, $ikon, $aktif])
+                <a href="{{ route($rute) }}" class="flex items-center gap-3 rounded-xl px-4 py-3.5 border {{ $aktif ? 'bg-white/15 border-white/20 font-semibold' : 'border-transparent text-white/70 hover:bg-white/10' }}">
+                    <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ $ikon }}"/></svg>
+                    {{ $label }}
+                </a>
+            @endforeach
+        </nav>
+
+        <div class="mt-auto pt-5 border-t border-white/10">
+            <div class="flex items-center gap-3">
+                @include('partials.foto-profil', ['posisi' => 'bottom-full left-0 mb-2'])
+                <span class="min-w-0">
+                    <span class="block truncate text-sm font-semibold">{{ $pengguna['nama'] }}</span>
+                    <span class="text-xs text-white/60">{{ $pengguna['peran'] }}</span>
+                </span>
             </div>
-
-            <div class="mx-4 mb-6 p-3.5 rounded-xl bg-black/20 border border-white/10">
-                <p class="text-[10px] uppercase tracking-wider text-emerald-200/70 font-semibold">Siklus Penilaian HR</p>
-                <div class="flex items-center gap-2 mt-1">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span class="text-xs font-bold text-emerald-300">Portal HRD Aktif</span>
-                </div>
-            </div>
-
-            <nav class="px-3 space-y-1.5 text-sm font-medium">
-                <a href="{{ route('hr.dashboard') }}"
-                   class="flex items-center gap-3 px-4 py-3 rounded-xl transition {{ request()->routeIs('hr.dashboard') ? 'bg-emerald-500/25 text-white font-semibold border border-emerald-400/30' : 'text-emerald-100/75 hover:bg-white/5 hover:text-white' }}">
-                    <span>⊞</span> Dashboard HR
-                </a>
-
-                <a href="{{ route('hr.periode') }}"
-                   class="flex items-center gap-3 px-4 py-3 rounded-xl transition {{ request()->routeIs('hr.periode') || request()->routeIs('hr.kuesioner') ? 'bg-emerald-500/25 text-white font-semibold border border-emerald-400/30' : 'text-emerald-100/75 hover:bg-white/5 hover:text-white' }}">
-                    <span>🗓</span> Periode & Kuesioner
-                </a>
-
-                <a href="{{ route('hr.kompetensi') }}"
-                   class="flex items-center gap-3 px-4 py-3 rounded-xl transition {{ request()->routeIs('hr.kompetensi') ? 'bg-emerald-500/25 text-white font-semibold border border-emerald-400/30' : 'text-emerald-100/75 hover:bg-white/5 hover:text-white' }}">
-                    <span>❖</span> Matriks Kompetensi
-                </a>
-
-                <a href="{{ route('hr.laporan') }}"
-                   class="flex items-center gap-3 px-4 py-3 rounded-xl transition {{ request()->routeIs('hr.laporan') ? 'bg-emerald-500/25 text-white font-semibold border border-emerald-400/30' : 'text-emerald-100/75 hover:bg-white/5 hover:text-white' }}">
-                    <span>📊</span> Rekap Laporan 360
-                </a>
-            </nav>
-        </div>
-
-        <div class="p-4 border-t border-white/10">
-            <a href="/" class="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm text-emerald-200/70 hover:text-white hover:bg-white/5 transition">
-                <span>↪</span> Keluar Portal
-            </a>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="mt-3 w-full rounded-xl border border-white/20 py-2.5 text-sm hover:bg-white/10 cursor-pointer">Keluar</button>
+            </form>
         </div>
     </aside>
 
-    <!-- AREA KONTEN KANAN -->
-    <div class="flex-1 flex flex-col min-w-0 bg-sikap-hero">
-        <header class="px-8 py-4 flex items-center justify-between border-b border-white/10 text-white">
-            <p class="text-xs font-medium text-emerald-200/80">Portal HR Administrator • WIB (UTC+7)</p>
-            <div class="flex items-center gap-3">
-                <div class="flex items-center gap-2.5 bg-white/10 px-3 py-1.5 rounded-full border border-white/15">
-                    <div class="w-7 h-7 rounded-full bg-emerald-500 text-white font-bold text-xs flex items-center justify-center">
-                        HR
-                    </div>
-                    <div class="text-left leading-tight">
-                        <p class="text-xs font-semibold">Rina Maharani (HRD)</p>
-                        <p class="text-[10px] text-emerald-200/70">HR People Partner</p>
-                    </div>
-                </div>
+    <!-- KONTEN UTAMA KANAN -->
+    <div class="flex-1 min-w-0 space-y-4">
+        <!-- Header Mobile -->
+        <div class="lg:hidden flex items-center gap-3">
+            @if ($logo)
+                <img src="{{ asset('images/logo-sikap.png') }}" alt="" class="logo size-10 object-contain">
+            @else
+                <span class="size-10 shrink-0 rounded-xl bg-teal-700 grid place-items-center text-lg font-black">S</span>
+            @endif
+            <div class="min-w-0 flex-1">
+                <div class="nama-sikap font-extrabold">SIKAP</div>
+                <div class="text-[10px] text-white/70">Portal HR Administrator</div>
             </div>
-        </header>
-
-        <!-- NOTIFIKASI REALTIME SETIAP TOMBOL DIKLIK -->
-        @if(session('success'))
-        <div class="mx-8 mt-4 p-3.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold flex items-center justify-between shadow-lg">
-            <span>✅ {{ session('success') }}</span>
-            <button onclick="this.parentElement.remove()" class="font-extrabold px-2">✕</button>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="rounded-lg border border-white/20 px-3 py-2 text-xs">Keluar</button>
+            </form>
+            @include('partials.foto-profil', ['posisi' => 'top-full right-0 mt-2'])
         </div>
+
+        @if (session('foto_sukses'))
+            <div class="rounded-xl bg-emerald-300 text-emerald-950 text-sm font-semibold px-4 py-3" role="status">{{ session('foto_sukses') }}</div>
+        @endif
+
+        @error('foto')
+            <div class="rounded-xl bg-red-100 text-red-800 text-sm font-semibold px-4 py-3" role="alert">{{ $message }}</div>
+        @enderror
+
+        @if(session('success'))
+            <div class="rounded-xl bg-emerald-300 text-emerald-950 text-sm font-semibold px-4 py-3 flex items-center justify-between" role="status">
+                <span>{{ session('success') }}</span>
+                <button type="button" onclick="this.parentElement.remove()" class="font-bold px-2 cursor-pointer">✕</button>
+            </div>
         @endif
 
         @if(session('error') || $errors->any())
-        <div class="mx-8 mt-4 p-3.5 rounded-xl bg-rose-600 text-white text-xs font-bold flex items-center justify-between shadow-lg">
-            <span>⚠️ {{ session('error') ?? $errors->first() }}</span>
-            <button onclick="this.parentElement.remove()" class="font-extrabold px-2">✕</button>
-        </div>
+            <div class="rounded-xl bg-red-100 text-red-800 text-sm font-semibold px-4 py-3 flex items-center justify-between" role="alert">
+                <span>{{ session('error') ?? $errors->first() }}</span>
+                <button type="button" onclick="this.parentElement.remove()" class="font-bold px-2 cursor-pointer">✕</button>
+            </div>
         @endif
 
-        <main class="flex-1">
-            @yield('content')
-        </main>
+        <main class="space-y-4">@yield('content')</main>
+
+        <footer class="pt-2 text-center text-xs text-white/40">SIKAP · Sistem Informasi Kinerja &amp; Apresiasi Pegawai</footer>
     </div>
 </div>
 
+<!-- Navigasi Bawah Mobile -->
+<nav id="bawah" class="lg:hidden fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 bg-[#0f211d] border-t border-white/10 pb-[env(safe-area-inset-bottom)]" aria-label="Menu HR">
+    @foreach ($menuHr as [$rute, $label, $pendek, $ikon, $aktif])
+        <a href="{{ route($rute) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] {{ $aktif ? 'text-teal-200 font-semibold' : 'text-white/60' }}">
+            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ $ikon }}"/></svg>
+            {{ $pendek }}
+        </a>
+    @endforeach
+</nav>
+
+<script>
+function tutupMenuFoto(kecuali) {
+    document.querySelectorAll('.menu-foto[open]').forEach(m => { if (!m.contains(kecuali)) m.open = false; });
+}
+document.addEventListener('click', e => tutupMenuFoto(e.target));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') tutupMenuFoto(null); });
+</script>
+@stack('scripts')
 </body>
 </html>

@@ -1,0 +1,177 @@
+@php
+    $periode = \App\Support\DataSikap::periode();
+    $pengguna = \App\Support\DataSikap::pengguna();
+    $menu = [
+        'dashboard' => ['Dashboard', 'Dashboard', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
+        'penilaian' => ['Penilaian 360', 'Penilaian', 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5'],
+        'kompetensi' => ['Kompetensi', 'Kompetensi', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4'],
+        'laporan' => ['Laporan', 'Laporan', 'M6 3h9l4 4v14H6zM9 17v-3M12 17v-6M15 17v-4'],
+    ];
+    $logo = file_exists(public_path('images/logo-sikap.png'));
+@endphp
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>@yield('title') - SIKAP</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    @verbatim
+    <style>
+        body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+        body { background: radial-gradient(at 70% 0%, #2f5d54, #16302b 55%, #122622) fixed; }
+        [hidden] { display: none !important; }
+        @media (prefers-reduced-motion: no-preference) {
+            @view-transition { navigation: auto; }
+            #sisi { view-transition-name: sisi; }
+            #bawah { view-transition-name: bawah; }
+            ::view-transition-old(root) { animation: pudar .15s ease forwards; }
+            ::view-transition-new(root) { animation: naik .35s ease; }
+            .kartu, .panel { animation: naik .5s ease backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+            .kartu { transition: translate .2s, box-shadow .2s; }
+            .bar { animation: isi 1s .2s ease backwards; }
+            a, button { transition: background-color .2s, scale .1s; }
+            button:active, a:active { scale: .97; }
+        }
+        .nama-sikap { background: linear-gradient(100deg, #7fe3d6 20%, #fff 40%, #c4c9c9 60%, #7fe3d6 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .cahaya { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+        .cahaya i { position: absolute; width: 45vmax; height: 45vmax; border-radius: 50%; background: radial-gradient(circle, rgb(45 212 191 / .22), transparent 65%); top: -15vmax; right: -10vmax; }
+        .cahaya i + i { top: auto; right: auto; bottom: -20vmax; left: -10vmax; background: radial-gradient(circle, rgb(163 230 53 / .12), transparent 65%); }
+        @media (prefers-reduced-motion: no-preference) {
+            .nama-sikap { animation: kilau 5s linear infinite; }
+            .logo { animation: putar .9s cubic-bezier(.3,1.6,.5,1) backwards, melayang 3.5s 1s ease-in-out infinite; }
+            .cahaya i { animation: gerak 14s ease-in-out infinite alternate; }
+            .cahaya i + i { animation-duration: 18s; animation-direction: alternate-reverse; }
+            #sisi nav a { animation: geser .5s ease backwards; }
+            #sisi nav a:nth-child(2) { animation-delay: .07s; }
+            #sisi nav a:nth-child(3) { animation-delay: .14s; }
+            #sisi nav a:nth-child(4) { animation-delay: .21s; }
+            #sisi nav a:hover svg, #bawah a:active svg { animation: goyang .5s ease; }
+            #bawah a[class*="font-semibold"] svg { animation: lompat .5s ease; }
+            main li { animation: naik .5s ease backwards; }
+            main li:nth-child(2) { animation-delay: .08s; }
+            main li:nth-child(3) { animation-delay: .16s; }
+            main li:nth-child(4) { animation-delay: .24s; }
+            main li:nth-child(5) { animation-delay: .32s; }
+            main li:nth-child(6) { animation-delay: .4s; }
+            li details.bg-teal-300 { animation: denyut 2s ease-out infinite; }
+            details[open] p, details[open] ol, details[open] .isi-menu { animation: naik .25s ease; }
+        }
+        @keyframes kilau { to { background-position: -250% 0; } }
+        @keyframes putar { from { opacity: 0; rotate: -180deg; scale: .3; } }
+        @keyframes melayang { 50% { translate: 0 -4px; } }
+        @keyframes gerak { to { transform: translate(-12vmax, 10vmax) scale(1.25); } }
+        @keyframes geser { from { opacity: 0; transform: translateX(-20px); } }
+        @keyframes goyang { 30% { rotate: -14deg; } 65% { rotate: 10deg; } }
+        @keyframes lompat { 50% { translate: 0 -5px; } }
+        @keyframes denyut { from { box-shadow: 0 0 0 0 rgb(94 234 212 / .7); } to { box-shadow: 0 0 0 12px rgb(94 234 212 / 0); } }
+        @media (hover: hover) { .kartu:hover { translate: 0 -3px; box-shadow: 0 10px 25px rgb(0 0 0 / .2); } }
+        @keyframes naik { from { opacity: 0; transform: translateY(14px); } }
+        @keyframes pudar { to { opacity: 0; } }
+        @keyframes isi { from { width: 0; } }
+        @media print { #sisi, #bawah, .tanpa-cetak { display: none !important; } body { background: #16302b; print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+    </style>
+    @endverbatim
+</head>
+<body class="min-h-dvh text-white antialiased">
+<div class="cahaya" aria-hidden="true"><i></i><i></i></div>
+<div class="mx-auto max-w-[1600px] flex gap-5 p-4 pb-24 lg:p-5">
+    <aside id="sisi" class="hidden lg:flex flex-col w-64 shrink-0 sticky top-5 h-[calc(100dvh-2.5rem)] overflow-y-auto rounded-3xl bg-white/5 border border-white/10 p-5">
+        <a href="{{ route('dashboard') }}" class="block pb-5 border-b border-white/10">
+            <span class="flex items-center gap-3">
+                @if ($logo)
+                    <img src="{{ asset('images/logo-sikap.png') }}" alt="" class="logo size-12 object-contain">
+                @else
+                    <span class="size-12 rounded-2xl bg-teal-700 grid place-items-center text-2xl font-black">S</span>
+                @endif
+                <span class="nama-sikap text-3xl font-extrabold tracking-wide">SIKAP</span>
+            </span>
+            <span class="mt-3 block text-xs leading-relaxed text-white/70">Sistem Informasi Kinerja &amp; Apresiasi Pegawai</span>
+        </a>
+        <nav class="mt-5 space-y-2" aria-label="Menu utama">
+            @foreach ($menu as $rute => [$label, $pendek, $ikon])
+                <a href="{{ route($rute) }}" class="flex items-center gap-3 rounded-xl px-4 py-3.5 border {{ request()->routeIs($rute) ? 'bg-white/15 border-white/20 font-semibold' : 'border-transparent text-white/70 hover:bg-white/10' }}">
+                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ $ikon }}"/></svg>
+                    {{ $label }}
+                </a>
+            @endforeach
+        </nav>
+        <div class="mt-auto pt-5 border-t border-white/10">
+            <div class="flex items-center gap-3">
+                @include('partials.foto-profil', ['posisi' => 'bottom-full left-0 mb-2'])
+                <span class="min-w-0"><span class="block truncate text-sm font-semibold">{{ $pengguna['nama'] }}</span><span class="text-xs text-white/60">{{ $pengguna['peran'] }}</span></span>
+            </div>
+            @if (Route::has('logout'))
+                <form method="POST" action="{{ route('logout') }}">@csrf<button class="mt-3 w-full rounded-xl border border-white/20 py-2.5 text-sm">Keluar</button></form>
+            @endif
+        </div>
+    </aside>
+
+    <div class="flex-1 min-w-0 space-y-4">
+        <div class="lg:hidden flex items-center gap-3">
+            @if ($logo)
+                <img src="{{ asset('images/logo-sikap.png') }}" alt="" class="logo size-10 object-contain">
+            @else
+                <span class="size-10 shrink-0 rounded-xl bg-teal-700 grid place-items-center text-lg font-black">S</span>
+            @endif
+            <div class="min-w-0 flex-1"><div class="nama-sikap font-extrabold">SIKAP</div><div class="text-[10px] text-white/70">Sistem Informasi Kinerja &amp; Apresiasi Pegawai</div></div>
+            @if (Route::has('logout'))
+                <form method="POST" action="{{ route('logout') }}">@csrf<button class="rounded-lg border border-white/20 px-3 py-2 text-xs">Keluar</button></form>
+            @endif
+            @include('partials.foto-profil', ['posisi' => 'top-full right-0 mt-2'])
+        </div>
+        <header class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl lg:text-3xl font-bold">@yield('title')</h1>
+                <p class="text-sm text-white/60">@yield('subjudul')</p>
+            </div>
+            <span class="rounded-full bg-black/25 px-4 py-2 text-xs font-semibold text-teal-200">
+                {{ $periode['aktif'] ? 'Periode Aktif: '.$periode['nama'].' ('.$periode['rentang'].')' : 'Tidak Ada Periode Aktif' }}
+            </span>
+        </header>
+        <main class="space-y-4">@yield('content')</main>
+        <footer class="pt-2 text-center text-xs text-white/40">SIKAP · Sistem Informasi Kinerja &amp; Apresiasi Pegawai</footer>
+    </div>
+</div>
+
+<nav id="bawah" class="lg:hidden fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 bg-[#0f211d] border-t border-white/10 pb-[env(safe-area-inset-bottom)]" aria-label="Menu utama">
+    @foreach ($menu as $rute => [$label, $pendek, $ikon])
+        <a href="{{ route($rute) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] {{ request()->routeIs($rute) ? 'text-teal-200 font-semibold' : 'text-white/60' }}">
+            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ $ikon }}"/></svg>
+            {{ $pendek }}
+        </a>
+    @endforeach
+</nav>
+@stack('scripts')
+<script>
+// Tutup menu foto saat mengetuk di luar atau menekan Escape.
+function tutupMenuFoto(kecuali) {
+    document.querySelectorAll('.menu-foto[open]').forEach(m => { if (!m.contains(kecuali)) m.open = false; });
+}
+document.addEventListener('click', e => tutupMenuFoto(e.target));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') tutupMenuFoto(null); });
+</script>
+@verbatim
+<script>
+// Angka pada kartu menghitung naik dari nol.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('.kartu .text-2xl, .kartu .text-3xl').forEach(el => {
+        const teks = el.textContent.trim();
+        if (!/^\d+(\.\d+)?$/.test(teks)) return;
+        const desimal = (teks.split('.')[1] || '').length;
+        const mulai = performance.now();
+        const langkah = kini => {
+            const p = Math.max(0, Math.min((kini - mulai) / 1000, 1));
+            el.textContent = p < 1 ? (Number(teks) * (1 - (1 - p) ** 3)).toFixed(desimal) : teks;
+            if (p < 1) requestAnimationFrame(langkah);
+        };
+        requestAnimationFrame(langkah);
+    });
+}
+</script>
+@endverbatim
+    @include('partials.toast')
+</body>
+</html>

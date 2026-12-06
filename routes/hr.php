@@ -1,9 +1,10 @@
 <?php
 
 use App\Http\Controllers\Hr\HrPortalController;
+use App\Http\Middleware\EnsureHr;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('hr')->name('hr.')->controller(HrPortalController::class)->group(function () {
+Route::prefix('hr')->name('hr.')->middleware(['auth', EnsureHr::class])->controller(HrPortalController::class)->group(function () {
     // 1. Dashboard & Manajemen Karyawan
     Route::get('/dashboard', 'dashboard')->name('dashboard');
     Route::post('/karyawan', 'storeKaryawan')->name('karyawan.store');
