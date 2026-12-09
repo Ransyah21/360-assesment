@@ -122,13 +122,9 @@ class DataSikap
     /** Tugas penilaian milik karyawan yang login. Penilaian diri sendiri tidak ikut. */
     private static function tugas()
     {
-<<<<<<< HEAD
         return DB::table('assessments')
             ->where('period_id', self::periode()['id'])
             ->where('penilai_id', self::karyawan()->id)
-=======
-           return DB::table('assessments')->where('period_id', self::periode()['id'])->where('penilai_id', self::karyawan()->id)
->>>>>>> origin/main
             ->where('assessments.sumber', '!=', 'diri');
     }
 
@@ -198,17 +194,9 @@ class DataSikap
                 : null;
             $baris = DB::table('pertanyaan as p')
                 ->join('kompetensi as k', 'k.id', '=', 'p.id_kompetensi')
-<<<<<<< HEAD
                 ->where('p.is_aktif', true)
                 ->when(Schema::hasColumn('pertanyaan', 'id_periode'), fn ($q) => $q->where('p.id_periode', $idPeriodeHr))
                 ->orderBy('k.id')->orderBy('p.id')
-=======
-                ->join('competencies as c', 'c.nama', '=', 'k.nama_kompetensi')
-                ->join('periode as pr', 'pr.id', '=', 'p.id_periode')
-                ->where('p.is_aktif', true)
-                ->where('pr.nama_periode', self::periode()['nama'])
-                ->orderBy('c.id')->orderBy('p.id')
->>>>>>> origin/main
                 ->get(['p.id as pertanyaan_id', 'p.teks_pertanyaan', 'p.rubrik_1', 'p.rubrik_2', 'p.rubrik_3',
                     'p.rubrik_4', 'p.rubrik_5', 'p.target_rater', 'p.wajib_catatan', 'k.nama_kompetensi as nama']);
 
@@ -242,7 +230,6 @@ class DataSikap
             }
         }
 
-<<<<<<< HEAD
         // Fallback bawaan hanya dipakai bila bank soal HR memang belum ada.
         // Bila bank soal ada tetapi seluruh butirnya nonaktif, formulir dibiarkan kosong.
         if (! $daftar && ! $bankSoalAda) {
@@ -252,12 +239,8 @@ class DataSikap
             }
         }
 
-=======
->>>>>>> origin/main
         return $daftar ? array_combine(range(1, count($daftar)), $daftar) : [];
     }
-
-    /** Periode terakhir yang sudah ditutup dan punya penilaian selesai, dipakai untuk laporan. */
 
     /** Catatan wajib untuk skor 1 dan 5, atau untuk semua skor bila soal ditandai wajib oleh HR. */
     public static function catatanWajib(?int $skor, bool $wajibSoal): bool
@@ -271,7 +254,6 @@ class DataSikap
      */
     public static function periodeLaporan(): ?object
     {
-<<<<<<< HEAD
         if (! Schema::hasTable('rekap_laporan') || ! Schema::hasTable('karyawan') || ! Schema::hasTable('periode')) {
             return null;
         }
@@ -290,10 +272,6 @@ class DataSikap
             ->value('p.nama_periode');
 
         return $namaPeriode ? DB::table('periods')->where('nama', $namaPeriode)->first() : null;
-=======
-        return DB::table('periods')->where('aktif', false)
-            ->whereIn('id', DB::table('assessments')->where('status', 'selesai')->select('period_id'))->orderByDesc('selesai')->first();
->>>>>>> origin/main
     }
 
     /** Jadwal sesi 1-on-1 yang ditetapkan HR untuk karyawan ini (hanya yang belum lewat). */
