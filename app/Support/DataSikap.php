@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Schema;
  */
 class DataSikap
 {
-    public const BOBOT_SUMBER = ['atasan' => 35, 'setim' => 25, 'bawahan' => 20, 'lintas' => 10, 'diri' => 10];
+    // Penilaian diri sendiri sudah dihapus, jadi 'diri' tidak ada lagi di bobot.
+    public const BOBOT_SUMBER = ['atasan' => 35, 'setim' => 25, 'bawahan' => 20, 'lintas' => 10];
 
     public const NAMA_SUMBER = [
         'atasan' => 'Atasan Langsung', 'setim' => 'Rekan Satu Divisi', 'bawahan' => 'Bawahan',
@@ -20,6 +21,8 @@ class DataSikap
     ];
 
     public const MINIMAL_PENILAI = 3;
+
+    private static ?object $cacheKaryawan = null;
 
     public static function periode(): array
     {
@@ -32,27 +35,75 @@ class DataSikap
         return ['id' => $p->id, 'aktif' => true, 'nama' => $p->nama, 'rentang' => $rentang];
     }
 
+    private static function kodePenggunaAktif(): string
+    {
+        if (Auth::check()) {
+            return (string) (Auth::user()->username ?? '');
+        }
+
+        return 'EMP-012';
+    }
+
+    /** Rata-rata skor penilaian asli per divisi pada periode tertentu (0 bila belum ada data). */
+    private static function hitungRataDivisi(?int $divisionId, ?int $periodId): float
+    {
+        if (! $divisionId || ! $periodId || ! Schema::hasTable('assessments') || ! Schema::hasTable('assessment_scores')) {
+            return 0.0;
+        }
+
+        $avg = DB::table('assessments as a')
+            ->join('assessment_scores as s', 's.assessment_id', '=', 'a.id')
+            ->join('employees as e', 'e.id', '=', 'a.dinilai_id')
+            ->where('a.period_id', $periodId)
+            ->where('a.status', 'selesai')
+            ->where('a.sumber', '!=', 'diri')
+            ->where('e.division_id', $divisionId)
+            ->avg('s.skor');
+
+        return $avg !== null ? round((float) $avg, 2) : 0.0;
+    }
+
     private static function karyawan(): object
     {
-        $query = fn () => DB::table('employees')->join('divisions', 'divisions.id', '=', 'employees.division_id')
-            ->select('employees.*', 'divisions.nama as divisi', 'divisions.skor_rata');
+        if (self::$cacheKaryawan !== null) {
+            return self::$cacheKaryawan;
+        }
+
+        $query = fn () => DB::table('employees')
+            ->join('divisions', 'divisions.id', '=', 'employees.division_id')
+            ->select('employees.*', 'divisions.nama as divisi');
 
         if (Auth::check()) {
             $karyawan = $query()->where('user_id', Auth::id())->first();
             if ($karyawan) {
-                return $karyawan;
+                $periodeAcuanId = self::periodeLaporan()?->id ?? self::periode()['id'];
+                $karyawan->skor_rata = self::hitungRataDivisi((int) $karyawan->division_id, $periodeAcuanId);
+
+                return self::$cacheKaryawan = $karyawan;
             }
 
             // Akun tanpa data karyawan (misalnya HR Admin): tampilkan identitas akun itu sendiri,
             // jangan pernah memakai data karyawan lain.
             $akun = Auth::user();
 
-            return (object) ['id' => 0, 'nama' => $akun->name, 'kode' => $akun->username ?? '-', 'jabatan' => 'HR Admin',
-                'divisi' => '-', 'skor_rata' => 0, 'foto' => null, 'peran' => 'HR Admin'];
+            return self::$cacheKaryawan = (object) [
+                'id' => 0,
+                'nama' => $akun->name,
+                'kode' => $akun->username ?? '-',
+                'jabatan' => 'HR Admin',
+                'divisi' => '-',
+                'skor_rata' => 0,
+                'foto' => null,
+                'peran' => 'HR Admin',
+            ];
         }
 
         // Hanya untuk pengujian tanpa login: karyawan contoh EMP-012.
-        return $query()->where('kode', 'EMP-012')->firstOrFail();
+        $karyawan = $query()->where('kode', 'EMP-012')->firstOrFail();
+        $periodeAcuanId = self::periodeLaporan()?->id ?? self::periode()['id'];
+        $karyawan->skor_rata = self::hitungRataDivisi((int) $karyawan->division_id, $periodeAcuanId);
+
+        return self::$cacheKaryawan = $karyawan;
     }
 
     private static function inisial(string $nama): string
@@ -68,9 +119,16 @@ class DataSikap
             'id' => $k->kode, 'jabatan' => $k->jabatan, 'divisi' => $k->divisi, 'rata_divisi' => (float) $k->skor_rata];
     }
 
+    /** Tugas penilaian milik karyawan yang login. Penilaian diri sendiri tidak ikut. */
     private static function tugas()
     {
+<<<<<<< HEAD
+        return DB::table('assessments')
+            ->where('period_id', self::periode()['id'])
+            ->where('penilai_id', self::karyawan()->id)
+=======
            return DB::table('assessments')->where('period_id', self::periode()['id'])->where('penilai_id', self::karyawan()->id)
+>>>>>>> origin/main
             ->where('assessments.sumber', '!=', 'diri');
     }
 
@@ -86,15 +144,28 @@ class DataSikap
 
     public static function selesai(): array
     {
-        return self::tugas()->where('status', 'selesai')->pluck('id')->all();
+        return self::tugas()->where('status', 'selesai')->pluck('assessments.id')->all();
     }
 
-    /** Kunci array adalah id kompetensi pada database. */
+    /** Kunci array adalah id kompetensi pada database. Target diselaraskan dengan pengaturan HR bila ada. */
     public static function kompetensi(): array
     {
+        $targetHr = (Schema::hasTable('kompetensi') && Schema::hasColumn('kompetensi', 'target_skor'))
+            ? DB::table('kompetensi')->get()->keyBy(fn ($k) => mb_strtolower(trim($k->nama_kompetensi)))
+            : collect();
+
         return DB::table('competencies')->orderBy('id')->get()
-            ->mapWithKeys(fn ($k) => [$k->id => ['nama' => $k->nama, 'bobot' => $k->bobot,
-                'target' => (float) $k->target, 'deskripsi' => $k->deskripsi]])
+            ->mapWithKeys(function ($k) use ($targetHr) {
+                $hr = $targetHr[mb_strtolower(trim($k->nama))] ?? null;
+                $target = ($hr && $hr->target_skor !== null) ? (float) $hr->target_skor : (float) $k->target;
+
+                return [$k->id => [
+                    'nama' => $k->nama,
+                    'bobot' => $k->bobot,
+                    'target' => $target,
+                    'deskripsi' => $k->deskripsi,
+                ]];
+            })
             ->all();
     }
 
@@ -118,16 +189,44 @@ class DataSikap
         $hubungan = self::HUBUNGAN[$sumber] ?? 'Self';
         $daftar = [];
 
-        if (Schema::hasTable('pertanyaan') && Schema::hasTable('kompetensi')) {
+        $bankSoalAda = Schema::hasTable('pertanyaan') && Schema::hasTable('kompetensi');
+
+        if ($bankSoalAda) {
+            // Bank soal berlaku per periode: hanya butir aktif milik periode yang sedang berjalan.
+            $idPeriodeHr = Schema::hasTable('periode')
+                ? DB::table('periode')->where('nama_periode', self::periode()['nama'])->value('id')
+                : null;
             $baris = DB::table('pertanyaan as p')
                 ->join('kompetensi as k', 'k.id', '=', 'p.id_kompetensi')
+<<<<<<< HEAD
+                ->where('p.is_aktif', true)
+                ->when(Schema::hasColumn('pertanyaan', 'id_periode'), fn ($q) => $q->where('p.id_periode', $idPeriodeHr))
+                ->orderBy('k.id')->orderBy('p.id')
+=======
                 ->join('competencies as c', 'c.nama', '=', 'k.nama_kompetensi')
                 ->join('periode as pr', 'pr.id', '=', 'p.id_periode')
                 ->where('p.is_aktif', true)
                 ->where('pr.nama_periode', self::periode()['nama'])
                 ->orderBy('c.id')->orderBy('p.id')
+>>>>>>> origin/main
                 ->get(['p.id as pertanyaan_id', 'p.teks_pertanyaan', 'p.rubrik_1', 'p.rubrik_2', 'p.rubrik_3',
-                    'p.rubrik_4', 'p.rubrik_5', 'p.target_rater', 'p.wajib_catatan', 'c.id as competency_id', 'c.nama']);
+                    'p.rubrik_4', 'p.rubrik_5', 'p.target_rater', 'p.wajib_catatan', 'k.nama_kompetensi as nama']);
+
+            // Cocokkan kompetensi HR dengan tabel competencies (tanpa mempedulikan huruf besar/kecil dan spasi);
+            // bila belum ada, dibuatkan otomatis agar butir soal baru dari HR tidak hilang.
+            $peta = DB::table('competencies')->get()->keyBy(fn ($c) => mb_strtolower(trim($c->nama)));
+            foreach ($baris as $b) {
+                $kunci = mb_strtolower(trim($b->nama));
+                if (! isset($peta[$kunci])) {
+                    $id = DB::table('competencies')->insertGetId([
+                        'nama' => trim($b->nama), 'deskripsi' => 'Kompetensi dari portal HR.', 'bobot' => 0, 'target' => 4.00,
+                    ]);
+                    $peta[$kunci] = DB::table('competencies')->find($id);
+                }
+                $b->competency_id = $peta[$kunci]->id;
+                $b->nama = $peta[$kunci]->nama;
+            }
+            $baris = $baris->sortBy('competency_id')->values();
 
             foreach ($baris as $b) {
                 $sasaran = json_decode($b->target_rater ?? '[]', true) ?: [];
@@ -143,6 +242,18 @@ class DataSikap
             }
         }
 
+<<<<<<< HEAD
+        // Fallback bawaan hanya dipakai bila bank soal HR memang belum ada.
+        // Bila bank soal ada tetapi seluruh butirnya nonaktif, formulir dibiarkan kosong.
+        if (! $daftar && ! $bankSoalAda) {
+            foreach (self::kompetensi() as $id => $k) {
+                $daftar[] = ['pertanyaan_id' => null, 'competency_id' => $id, 'kompetensi' => $k['nama'],
+                    'teks' => $k['deskripsi'], 'rubrik' => array_fill(1, 5, null), 'wajib' => false];
+            }
+        }
+
+=======
+>>>>>>> origin/main
         return $daftar ? array_combine(range(1, count($daftar)), $daftar) : [];
     }
 
@@ -154,14 +265,69 @@ class DataSikap
         return $wajibSoal || in_array($skor, [1, 5], true);
     }
 
-    /** Periode terakhir yang sudah ditutup, dipakai untuk laporan. */
+    /**
+     * Periode untuk laporan karyawan yang sedang login: periode terbaru yang rekapnya
+     * sudah DIPUBLIKASIKAN HR untuk karyawan ini. Bila belum ada, laporan terkunci (null).
+     */
     public static function periodeLaporan(): ?object
     {
+<<<<<<< HEAD
+        if (! Schema::hasTable('rekap_laporan') || ! Schema::hasTable('karyawan') || ! Schema::hasTable('periode')) {
+            return null;
+        }
+
+        $kode = self::kodePenggunaAktif();
+        if ($kode === '') {
+            return null;
+        }
+
+        $namaPeriode = DB::table('rekap_laporan as r')
+            ->join('karyawan as h', 'h.id', '=', 'r.id_karyawan')
+            ->join('periode as p', 'p.id', '=', 'r.id_periode')
+            ->where('h.username', $kode)
+            ->where('r.status_laporan', 'Published')
+            ->orderByDesc('p.id')
+            ->value('p.nama_periode');
+
+        return $namaPeriode ? DB::table('periods')->where('nama', $namaPeriode)->first() : null;
+=======
         return DB::table('periods')->where('aktif', false)
             ->whereIn('id', DB::table('assessments')->where('status', 'selesai')->select('period_id'))->orderByDesc('selesai')->first();
+>>>>>>> origin/main
     }
 
-    /** Jumlah penilai dan skor rata-rata per kompetensi untuk setiap sumber. */
+    /** Jadwal sesi 1-on-1 yang ditetapkan HR untuk karyawan ini (hanya yang belum lewat). */
+    public static function sesiSatuLawanSatu(): ?array
+    {
+        if (! Schema::hasTable('idp_plan') || ! Schema::hasTable('karyawan')) {
+            return null;
+        }
+
+        $kode = self::kodePenggunaAktif();
+        if ($kode === '') {
+            return null;
+        }
+
+        $baris = DB::table('idp_plan as i')
+            ->join('karyawan as h', 'h.id', '=', 'i.id_karyawan')
+            ->where('h.username', $kode)
+            ->whereNotNull('i.jadwal_1on1')
+            ->orderByDesc('i.id')
+            ->first(['i.jadwal_1on1', 'i.rencana_aksi']);
+
+        if (! $baris) {
+            return null;
+        }
+
+        $waktu = Carbon::parse($baris->jadwal_1on1);
+        if ($waktu->copy()->endOfDay()->isPast()) {
+            return null;
+        }
+
+        return ['waktu' => $waktu->format('d/m/Y H:i'), 'rencana' => $baris->rencana_aksi];
+    }
+
+    /** Jumlah penilai dan skor rata-rata per kompetensi untuk setiap sumber (tanpa penilaian diri). */
     public static function hasil(): array
     {
         $baris = DB::table('assessments')
@@ -169,6 +335,7 @@ class DataSikap
             ->where('period_id', self::periodeLaporan()?->id)
             ->where('dinilai_id', self::karyawan()->id)
             ->where('status', 'selesai')
+            ->where('sumber', '!=', 'diri')
             ->get(['assessments.id', 'sumber', 'competency_id', 'skor'])
             ->groupBy('sumber');
 
@@ -194,7 +361,7 @@ class DataSikap
         $sumber = array_intersect($sumber, array_keys($hasil));
         $total = array_sum(array_intersect_key(self::BOBOT_SUMBER, array_flip($sumber)));
         $skor = [];
-        for ($i = 0; $i < 6; $i++) {
+        for ($i = 0; $i < count(self::kompetensi()); $i++) {
             $jumlah = 0;
             foreach ($sumber as $s) {
                 $jumlah += $hasil[$s]['skor'][$i] * self::BOBOT_SUMBER[$s];
@@ -217,6 +384,25 @@ class DataSikap
     }
 
     /**
+     * Rata-rata skor per kompetensi dari penilaian untuk karyawan LAIN (bukan yang sedang login),
+     * pada periode laporan. Dipakai sebagai pembanding di grafik radar.
+     */
+    public static function rataKaryawanLain(): array
+    {
+        $rata = DB::table('assessments')
+            ->join('assessment_scores', 'assessment_scores.assessment_id', '=', 'assessments.id')
+            ->where('assessments.period_id', self::periodeLaporan()?->id)
+            ->where('assessments.status', 'selesai')
+            ->where('assessments.sumber', '!=', 'diri')
+            ->where('assessments.dinilai_id', '!=', self::karyawan()->id)
+            ->groupBy('assessment_scores.competency_id')
+            ->selectRaw('assessment_scores.competency_id as kid, avg(assessment_scores.skor) as rata')
+            ->pluck('rata', 'kid');
+
+        return array_map(fn ($id) => round((float) ($rata[$id] ?? 0), 2), array_keys(self::kompetensi()));
+    }
+
+    /**
      * Sumber rekan, bawahan, dan lintas divisi dengan penilai kurang dari 3
      * digabungkan menjadi "Rekan & Lainnya" agar identitas penilai terjaga.
      */
@@ -229,7 +415,7 @@ class DataSikap
         $nilai = 0;
         foreach (array_keys($hasil) as $s) {
             $n = $hasil[$s]['jumlah'];
-            if (in_array($s, ['atasan', 'diri']) || $n >= self::MINIMAL_PENILAI) {
+            if ($s === 'atasan' || $n >= self::MINIMAL_PENILAI) {
                 $tampil[self::NAMA_SUMBER[$s]] = round($rata($s), 2);
             } else {
                 $jumlah += $n;
