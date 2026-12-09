@@ -157,7 +157,6 @@ class DataSikap
 
                 return [$k->id => [
                     'nama' => $k->nama,
-                    'bobot' => $k->bobot,
                     'target' => $target,
                     'deskripsi' => $k->deskripsi,
                 ]];
@@ -202,6 +201,7 @@ class DataSikap
 
             // Cocokkan kompetensi HR dengan tabel competencies (tanpa mempedulikan huruf besar/kecil dan spasi);
             // bila belum ada, dibuatkan otomatis agar butir soal baru dari HR tidak hilang.
+            // Kolom 'bobot' tetap diisi 0 karena di database masih NOT NULL.
             $peta = DB::table('competencies')->get()->keyBy(fn ($c) => mb_strtolower(trim($c->nama)));
             foreach ($baris as $b) {
                 $kunci = mb_strtolower(trim($b->nama));
@@ -350,15 +350,12 @@ class DataSikap
         return $skor;
     }
 
+    /** Skor akhir = rata-rata biasa dari semua skor kompetensi (tanpa bobot kompetensi). */
     public static function skorAkhir(): float
     {
         $skor = self::skorKompetensi(array_keys(self::hasil()));
-        $total = 0;
-        foreach (array_values(self::kompetensi()) as $i => $k) {
-            $total += $skor[$i] * $k['bobot'] / 100;
-        }
 
-        return round($total, 2);
+        return $skor ? round(array_sum($skor) / count($skor), 2) : 0.0;
     }
 
     /**

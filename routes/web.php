@@ -2,7 +2,6 @@
 
 use App\Http\Middleware\PastikanPeran;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\KompetensiController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\PenilaianController;
@@ -13,7 +12,7 @@ Route::redirect('/', '/dashboard');
 
 
 Route::middleware(['auth', PastikanPeran::class.':karyawan,atasan'])->group(function () {
-        // dashboard, penilaian, kompetensi, laporan, profil/foto
+        // dashboard, penilaian, laporan, profil/foto
 });
 Route::middleware(['auth', PastikanPeran::class.':hr_admin'])->group(function () {
     // semua rute /hr/...
@@ -28,13 +27,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/penilaian', [PenilaianController::class, 'index'])->name('penilaian');
     Route::post('/penilaian', [PenilaianController::class, 'store'])->name('penilaian.store');
-    Route::get('/kompetensi', [KompetensiController::class, 'index'])->name('kompetensi');
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan');
     Route::post('/profil/foto', [ProfilController::class, 'simpan'])->name('profil.foto');
     Route::delete('/profil/foto', [ProfilController::class, 'hapus'])->name('profil.foto.hapus');
     Route::post('/logout', [LoginController::class, 'keluar'])->name('logout');
-
-
 
     require __DIR__.'/hr.php';
 });
