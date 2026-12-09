@@ -4,7 +4,6 @@
     $menu = [
         'dashboard' => ['Dashboard', 'Dashboard', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
         'penilaian' => ['Penilaian 360', 'Penilaian', 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5'],
-        'kompetensi' => ['Kompetensi', 'Kompetensi', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4'],
         'laporan' => ['Laporan', 'Laporan', 'M6 3h9l4 4v14H6zM9 17v-3M12 17v-6M15 17v-4'],
     ];
     $logo = file_exists(public_path('images/logo-sikap.png'));
@@ -18,11 +17,26 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        if (localStorage.getItem('sikap_sidebar_collapsed') === '1') {
+            document.documentElement.classList.add('sidebar-collapsed');
+        }
+    </script>
     @verbatim
     <style>
         body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
         body { background: radial-gradient(at 70% 0%, #2f5d54, #16302b 55%, #122622) fixed; }
         [hidden] { display: none !important; }
+        #sisi { transition: width .28s cubic-bezier(.4,0,.2,1), padding .28s cubic-bezier(.4,0,.2,1); }
+        html.sidebar-collapsed #sisi { width: 5.25rem; padding-left: .875rem; padding-right: .875rem; }
+        html.sidebar-collapsed #sisi .sidebar-label,
+        html.sidebar-collapsed #sisi .sidebar-tagline,
+        html.sidebar-collapsed #sisi .sidebar-user-info { display: none; }
+        html.sidebar-collapsed #sisi .sidebar-brand-link { justify-content: center; }
+        html.sidebar-collapsed #sisi nav a { justify-content: center; padding-left: 0; padding-right: 0; }
+        html.sidebar-collapsed #sisi .sidebar-user-row { justify-content: center; }
+        html.sidebar-collapsed #sisi .sidebar-logout-btn { padding-left: 0; padding-right: 0; }
+        html.sidebar-collapsed #sisi #toggleSidebarIcon { transform: rotate(180deg); }
         @media (prefers-reduced-motion: no-preference) {
             @view-transition { navigation: auto; }
             #sisi { view-transition-name: sisi; }
@@ -32,7 +46,7 @@
             .kartu, .panel { animation: naik .5s ease backwards; animation-delay: calc(var(--i, 0) * 70ms); }
             .kartu { transition: translate .2s, box-shadow .2s; }
             .bar { animation: isi 1s .2s ease backwards; }
-            a, button { transition: background-color .2s, scale .1s; }
+            a, button { transition: background-color .2s, scale .1s, opacity .2s, transform .2s; }
             button:active, a:active { scale: .97; }
         }
         .nama-sikap { background: linear-gradient(100deg, #7fe3d6 20%, #fff 40%, #c4c9c9 60%, #7fe3d6 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -47,7 +61,6 @@
             #sisi nav a { animation: geser .5s ease backwards; }
             #sisi nav a:nth-child(2) { animation-delay: .07s; }
             #sisi nav a:nth-child(3) { animation-delay: .14s; }
-            #sisi nav a:nth-child(4) { animation-delay: .21s; }
             #sisi nav a:hover svg, #bawah a:active svg { animation: goyang .5s ease; }
             #bawah a[class*="font-semibold"] svg { animation: lompat .5s ease; }
             main li { animation: naik .5s ease backwards; }
@@ -71,7 +84,7 @@
         @keyframes naik { from { opacity: 0; transform: translateY(14px); } }
         @keyframes pudar { to { opacity: 0; } }
         @keyframes isi { from { width: 0; } }
-                @media print {
+        @media print {
             @page { size: A4; margin: 12mm; }
             #sisi, #bawah, .tanpa-cetak, main ~ footer { display: none !important; }
             * { print-color-adjust: exact; -webkit-print-color-adjust: exact; animation: none !important; box-shadow: none !important; }
@@ -89,34 +102,51 @@
 <body class="min-h-dvh text-white antialiased">
 <div class="cahaya" aria-hidden="true"><i></i><i></i></div>
 <div class="mx-auto max-w-[1600px] flex gap-5 p-4 pb-24 lg:p-5">
-    <aside id="sisi" class="hidden lg:flex flex-col w-64 shrink-0 sticky top-5 h-[calc(100dvh-2.5rem)] overflow-y-auto rounded-3xl bg-white/5 border border-white/10 p-5">
-        <a href="{{ route('dashboard') }}" class="block pb-5 border-b border-white/10">
-            <span class="flex items-center gap-3">
-                @if ($logo)
-                    <img src="{{ asset('images/logo-sikap.png') }}" alt="" class="logo size-12 object-contain">
-                @else
-                    <span class="size-12 rounded-2xl bg-teal-700 grid place-items-center text-2xl font-black">S</span>
+    <aside id="sisi" class="group/sidebar relative hidden lg:flex flex-col w-64 shrink-0 sticky top-5 h-[calc(100dvh-2.5rem)] rounded-3xl bg-white/5 border border-white/10 p-5">
+        <!-- Tombol Toggle di Tengah Tepi Kanan (Tanpa Border, Animasi Halus) -->
+        <button type="button" id="toggleSidebarBtn" title="Kecilkan / Perbesar Sidebar"
+                class="absolute top-1/2 -translate-y-1/2 -right-3.5 z-20 size-7 rounded-full bg-[#1b3a34]/90 hover:bg-teal-400 text-teal-200 hover:text-teal-950 shadow-md grid place-items-center opacity-50 group-hover/sidebar:opacity-100 hover:scale-110 transition-all duration-200 cursor-pointer">
+            <svg id="toggleSidebarIcon" class="size-3.5 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+
+        <div class="flex flex-col flex-1 min-h-0 overflow-y-auto">
+            <a href="{{ route('dashboard') }}" class="block pb-5 border-b border-white/10" title="SIKAP">
+                <span class="sidebar-brand-link flex items-center gap-3">
+                    @if ($logo)
+                        <img src="{{ asset('images/logo-sikap.png') }}" alt="SIKAP" class="logo size-12 shrink-0 object-contain">
+                    @else
+                        <span class="size-12 shrink-0 rounded-2xl bg-teal-700 grid place-items-center text-2xl font-black">S</span>
+                    @endif
+                    <span class="sidebar-label nama-sikap text-3xl font-extrabold tracking-wide">SIKAP</span>
+                </span>
+                <span class="sidebar-tagline mt-3 block text-xs leading-relaxed text-white/70">Sistem Informasi Kinerja &amp; Apresiasi Pegawai</span>
+            </a>
+            <nav class="mt-5 space-y-2" aria-label="Menu utama">
+                @foreach ($menu as $rute => [$label, $pendek, $ikon])
+                    <a href="{{ route($rute) }}" title="{{ $label }}" class="flex items-center gap-3 rounded-xl px-4 py-3.5 border {{ request()->routeIs($rute) ? 'bg-white/15 border-white/20 font-semibold' : 'border-transparent text-white/70 hover:bg-white/10' }}">
+                        <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ $ikon }}"/></svg>
+                        <span class="sidebar-label whitespace-nowrap">{{ $label }}</span>
+                    </a>
+                @endforeach
+            </nav>
+            <div class="mt-auto pt-5 border-t border-white/10">
+                <div class="sidebar-user-row flex items-center gap-3">
+                    @include('partials.foto-profil', ['posisi' => 'bottom-full left-0 mb-2'])
+                    <span class="sidebar-user-info min-w-0">
+                        <span class="block truncate text-sm font-semibold">{{ $pengguna['nama'] }}</span>
+                        <span class="text-xs text-white/60">{{ $pengguna['peran'] }}</span>
+                    </span>
+                </div>
+                @if (Route::has('logout'))
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" title="Keluar" class="sidebar-logout-btn mt-3 w-full rounded-xl border border-white/20 py-2.5 text-sm hover:bg-white/10 cursor-pointer flex items-center justify-center gap-2">
+                            <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                            <span class="sidebar-label">Keluar</span>
+                        </button>
+                    </form>
                 @endif
-                <span class="nama-sikap text-3xl font-extrabold tracking-wide">SIKAP</span>
-            </span>
-            <span class="mt-3 block text-xs leading-relaxed text-white/70">Sistem Informasi Kinerja &amp; Apresiasi Pegawai</span>
-        </a>
-        <nav class="mt-5 space-y-2" aria-label="Menu utama">
-            @foreach ($menu as $rute => [$label, $pendek, $ikon])
-                <a href="{{ route($rute) }}" class="flex items-center gap-3 rounded-xl px-4 py-3.5 border {{ request()->routeIs($rute) ? 'bg-white/15 border-white/20 font-semibold' : 'border-transparent text-white/70 hover:bg-white/10' }}">
-                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ $ikon }}"/></svg>
-                    {{ $label }}
-                </a>
-            @endforeach
-        </nav>
-        <div class="mt-auto pt-5 border-t border-white/10">
-            <div class="flex items-center gap-3">
-                @include('partials.foto-profil', ['posisi' => 'bottom-full left-0 mb-2'])
-                <span class="min-w-0"><span class="block truncate text-sm font-semibold">{{ $pengguna['nama'] }}</span><span class="text-xs text-white/60">{{ $pengguna['peran'] }}</span></span>
             </div>
-            @if (Route::has('logout'))
-                <form method="POST" action="{{ route('logout') }}">@csrf<button class="mt-3 w-full rounded-xl border border-white/20 py-2.5 text-sm">Keluar</button></form>
-            @endif
         </div>
     </aside>
 
@@ -147,7 +177,7 @@
     </div>
 </div>
 
-<nav id="bawah" class="lg:hidden fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 bg-[#0f211d] border-t border-white/10 pb-[env(safe-area-inset-bottom)]" aria-label="Menu utama">
+<nav id="bawah" class="lg:hidden fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 bg-[#0f211d] border-t border-white/10 pb-[env(safe-area-inset-bottom)]" aria-label="Menu utama">
     @foreach ($menu as $rute => [$label, $pendek, $ikon])
         <a href="{{ route($rute) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] {{ request()->routeIs($rute) ? 'text-teal-200 font-semibold' : 'text-white/60' }}">
             <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ $ikon }}"/></svg>
@@ -157,7 +187,10 @@
 </nav>
 @stack('scripts')
 <script>
-// Tutup menu foto saat mengetuk di luar atau menekan Escape.
+document.getElementById('toggleSidebarBtn')?.addEventListener('click', () => {
+    const collapsed = document.documentElement.classList.toggle('sidebar-collapsed');
+    localStorage.setItem('sikap_sidebar_collapsed', collapsed ? '1' : '0');
+});
 function tutupMenuFoto(kecuali) {
     document.querySelectorAll('.menu-foto[open]').forEach(m => { if (!m.contains(kecuali)) m.open = false; });
 }
@@ -166,7 +199,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') tutupMenuFot
 </script>
 @verbatim
 <script>
-// Angka pada kartu menghitung naik dari nol.
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.querySelectorAll('.kartu .text-2xl, .kartu .text-3xl').forEach(el => {
         const teks = el.textContent.trim();
@@ -185,4 +217,4 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 @endverbatim
     @include('partials.toast')
 </body>
-</html>
+</html> 

@@ -13,38 +13,40 @@ class HrPortalController extends Controller
 {
     private function logAksi(string $aksi, string $detail): void
     {
-        if (Schema::hasTable('audit_log')) {
-            DB::table('audit_log')->insert([
-                'id_user' => Auth::id() ?? 1,
-                'aksi' => $aksi,
-                'detail' => $detail,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+        if (! Schema::hasTable('hr_audit_logs')) {
+            return;
         }
+
+        DB::table('hr_audit_logs')->insert([
+            'user_id' => Auth::id(),
+            'aksi' => $aksi,
+            'detail' => $detail,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
-    /** Pastikan status periode HR selaras dengan tabel periods milik portal karyawan. */
     private function syncPeriodeKeEmployees(?object $periodeHr): ?int
     {
         if (! $periodeHr || ! Schema::hasTable('periods')) {
             return null;
         }
 
+        $periodEmp = DB::table('periods')->where('nama', $periodeHr->nama_periode)->first();
         $aktif = $periodeHr->status === 'Active';
+
         if ($aktif) {
-            DB::table('periods')->where('nama', '!=', $periodeHr->nama_periode)->update(['aktif' => false]);
+            DB::table('periods')->where('aktif', true)->update(['aktif' => false]);
         }
 
-        $existing = DB::table('periods')->where('nama', $periodeHr->nama_periode)->first();
-        if ($existing) {
-            DB::table('periods')->where('id', $existing->id)->update([
+        if ($periodEmp) {
+            DB::table('periods')->where('id', $periodEmp->id)->update([
                 'mulai' => $periodeHr->tanggal_mulai,
                 'selesai' => $periodeHr->tanggal_selesai,
                 'aktif' => $aktif,
             ]);
 
-            return $existing->id;
+            return $periodEmp->id;
         }
 
         return DB::table('periods')->insertGetId([
@@ -55,108 +57,52 @@ class HrPortalController extends Controller
         ]);
     }
 
-    /** Tarik progres penilaian & status blokir terbaru dari tabel portal karyawan secara batch. */
     private function syncDariPortalKaryawan(): void
     {
-        if (! Schema::hasTable('assessments') || ! Schema::hasTable('penugasan')) {
+        if (! Schema::hasTable('assessments') || ! Schema::hasTable('employees') || ! Schema::hasTable('periods')) {
             return;
         }
 
-        $sumberKeHubungan = [
-            'diri' => 'Self',
-            'atasan' => 'Atasan',
-            'setim' => 'Rekan Setim',
-            'bawahan' => 'Bawahan',
-            'lintas' => 'Lintas Divisi',
-        ];
+        $empKodeById = DB::table('employees')->pluck('kode', 'id');
+        $hrIdByKode = DB::table('karyawan')->pluck('id', 'username');
+        $hrPeriodeIdByNama = DB::table('periode')->pluck('id', 'nama_periode');
+        $empPeriodeNamaById = DB::table('periods')->pluck('nama', 'id');
 
-        $periodeMap = DB::table('periode')->pluck('id', 'nama_periode');
-        $karyawanMap = DB::table('karyawan')->pluck('id', 'username');
+        $assessmentsSelesai = DB::table('assessments')
+            ->where('status', 'selesai')
+            ->get(['period_id', 'penilai_id', 'dinilai_id']);
 
-        $existingMap = DB::table('penugasan')
-            ->get(['id', 'id_periode', 'id_penilai', 'id_yang_dinilai', 'hubungan', 'status'])
-            ->mapWithKeys(fn ($r) => ["{$r->id_periode}-{$r->id_penilai}-{$r->id_yang_dinilai}-{$r->hubungan}" => $r])
-            ->all();
+        foreach ($assessmentsSelesai as $a) {
+            $namaPeriode = $empPeriodeNamaById[$a->period_id] ?? null;
+            $hrPeriodeId = $namaPeriode ? ($hrPeriodeIdByNama[$namaPeriode] ?? null) : null;
+            $kodePenilai = $empKodeById[$a->penilai_id] ?? null;
+            $kodeDinilai = $empKodeById[$a->dinilai_id] ?? null;
+            $hrPenilaiId = $kodePenilai ? ($hrIdByKode[$kodePenilai] ?? null) : null;
+            $hrDinilaiId = $kodeDinilai ? ($hrIdByKode[$kodeDinilai] ?? null) : null;
 
-        $assessments = DB::table('assessments as a')
-            ->join('periods as p', 'a.period_id', '=', 'p.id')
-            ->join('employees as pen', 'a.penilai_id', '=', 'pen.id')
-            ->join('employees as din', 'a.dinilai_id', '=', 'din.id')
-            ->select('a.status', 'a.sumber', 'p.nama as nama_periode', 'pen.kode as kode_penilai', 'din.kode as kode_dinilai')
-            ->get();
-
-        $now = now();
-        $toInsert = [];
-        $toUpdateIds = ['Submitted' => [], 'Assigned' => []];
-
-        foreach ($assessments as $a) {
-            $idPeriode = $periodeMap[$a->nama_periode] ?? null;
-            $idPenilai = $karyawanMap[$a->kode_penilai] ?? null;
-            $idDinilai = $karyawanMap[$a->kode_dinilai] ?? null;
-            $hubungan = $sumberKeHubungan[$a->sumber] ?? null;
-
-            if (! $idPeriode || ! $idPenilai || ! $idDinilai || ! $hubungan) {
-                continue;
-            }
-
-            $statusHr = $a->status === 'selesai' ? 'Submitted' : 'Assigned';
-            $key = "{$idPeriode}-{$idPenilai}-{$idDinilai}-{$hubungan}";
-
-            if (isset($existingMap[$key])) {
-                if ($existingMap[$key]->status !== $statusHr) {
-                    $toUpdateIds[$statusHr][] = $existingMap[$key]->id;
-                }
-            } else {
-                $existingMap[$key] = (object) ['status' => $statusHr];
-                $toInsert[] = [
-                    'id_periode' => $idPeriode,
-                    'id_penilai' => $idPenilai,
-                    'id_yang_dinilai' => $idDinilai,
-                    'hubungan' => $hubungan,
-                    'status' => $statusHr,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
+            if ($hrPeriodeId && $hrPenilaiId && $hrDinilaiId) {
+                DB::table('penugasan')
+                    ->where('id_periode', $hrPeriodeId)
+                    ->where('id_penilai', $hrPenilaiId)
+                    ->where('id_yang_dinilai', $hrDinilaiId)
+                    ->where('status', '!=', 'Submitted')
+                    ->update([
+                        'status' => 'Submitted',
+                        'updated_at' => now(),
+                    ]);
             }
         }
-
-        DB::transaction(function () use ($toInsert, $toUpdateIds, $now) {
-            foreach (array_chunk($toInsert, 100) as $chunk) {
-                DB::table('penugasan')->insert($chunk);
-            }
-            if (! empty($toUpdateIds['Submitted'])) {
-                DB::table('penugasan')->whereIn('id', $toUpdateIds['Submitted'])->update(['status' => 'Submitted', 'updated_at' => $now]);
-            }
-            if (! empty($toUpdateIds['Assigned'])) {
-                DB::table('penugasan')->whereIn('id', $toUpdateIds['Assigned'])->update(['status' => 'Assigned', 'updated_at' => $now]);
-            }
-
-            if (Schema::hasTable('users')) {
-                $blockedUsernames = DB::table('users')->whereNotNull('diblokir_pada')->pluck('username')->filter()->all();
-                DB::table('karyawan')
-                    ->where('is_diblokir', true)
-                    ->whereNotIn('username', $blockedUsernames ?: [''])
-                    ->update(['percobaan_login' => 0, 'is_diblokir' => false]);
-
-                if (! empty($blockedUsernames)) {
-                    DB::table('karyawan')->whereIn('username', $blockedUsernames)->update([
-                        'percobaan_login' => 3,
-                        'is_diblokir' => true,
-                    ]);
-                }
-            }
-        });
     }
 
-    // 1. HALAMAN DASHBOARD HR
+    // 1. DASHBOARD HR & MANAJEMEN KARYAWAN
     public function dashboard(Request $request)
     {
         $this->syncDariPortalKaryawan();
 
         $periodeAktif = DB::table('periode')->where('status', 'Active')->first()
             ?? DB::table('periode')->orderByDesc('id')->first();
+        $divisiList = DB::table('divisi')->orderBy('nama_divisi')->get();
 
-        $divisiList = DB::table('divisi')->get();
         $search = $request->query('search');
         $filterDivisi = $request->query('divisi');
 
@@ -417,7 +363,7 @@ class HrPortalController extends Controller
         return back()->with('success', "Pengingat massal terkirim ke {$jumlahKaryawan} karyawan ({$tertunda} form belum selesai)!");
     }
 
-    // 2. HALAMAN PERIODE & BOBOT
+    // 2. HALAMAN PERIODE, BOBOT & KAMUS KOMPETENSI
     public function periode()
     {
         $this->syncDariPortalKaryawan();
@@ -425,11 +371,12 @@ class HrPortalController extends Controller
         $periodeAktif = DB::table('periode')->where('status', 'Active')->first()
             ?? DB::table('periode')->orderByDesc('id')->first();
         $daftarPeriode = DB::table('periode')->orderByDesc('id')->get();
-        $kompetensiCore = DB::table('kompetensi')->where('jenis_kompetensi', 'Core')->get();
-        $kompetensiTeknis = DB::table('kompetensi as k')
+        $divisiList = DB::table('divisi')->get();
+        $kompetensiList = DB::table('kompetensi as k')
             ->leftJoin('divisi as d', 'k.id_divisi', '=', 'd.id')
-            ->where('k.jenis_kompetensi', 'Teknis')
             ->select('k.*', 'd.nama_divisi')
+            ->orderBy('k.jenis_kompetensi')
+            ->orderBy('k.id')
             ->get();
         $bobotList = DB::table('pengaturan_bobot')->get()->keyBy('nama_bobot');
 
@@ -439,8 +386,8 @@ class HrPortalController extends Controller
         return view('hr.periode', compact(
             'periodeAktif',
             'daftarPeriode',
-            'kompetensiCore',
-            'kompetensiTeknis',
+            'divisiList',
+            'kompetensiList',
             'bobotList',
             'totalForm',
             'selesaiForm'
@@ -498,18 +445,6 @@ class HrPortalController extends Controller
         return back()->with('success', "Status periode {$periode->nama_periode} diubah menjadi {$statusBaru}.");
     }
 
-    /**
-     * Menyusun pasangan penilai-dinilai secara merata (tanpa acak).
-     * Hasil: daftar [id_penilai, id_dinilai, hubungan, sumber].
-     * Hubungan menunjukkan posisi PENILAI terhadap yang dinilai.
-     *
-     * - Self: setiap orang menilai dirinya.
-     * - Atasan/Bawahan: atasan menilai bawahan (Atasan), bawahan menilai atasan (Bawahan).
-     * - Rekan Setim: rotasi melingkar di divisi, tiap orang dinilai 2 rekan dan menilai 2 rekan.
-     *   Atasan tidak ikut karena sudah tercakup sebagai Atasan/Bawahan.
-     * - Lintas Divisi: tiap orang dinilai 2 orang dari divisi lain dengan pergeseran tetap,
-     *   sehingga beban setiap penilai seimbang.
-     */
     private function susunPasangan(array $karyawan, int $jumlahSetim = 2, int $jumlahLintas = 2): array
     {
         usort($karyawan, fn ($a, $b) => [$a->id_divisi, $a->id] <=> [$b->id_divisi, $b->id]);
@@ -536,7 +471,6 @@ class HrPortalController extends Controller
         }
 
         foreach ($karyawan as $posisi => $target) {
-    
             $atasan = null;
             foreach ($karyawan as $k) {
                 if ($k->id == $target->id_atasan) {
@@ -548,7 +482,6 @@ class HrPortalController extends Controller
                 $tambah($atasan, $target, 'Atasan', 'atasan');
                 $tambah($target, $atasan, 'Bawahan', 'bawahan');
 
-                // Rekan satu divisi: lingkar tanpa atasan, ambil yang berikutnya.
                 $lingkar = array_values(array_filter($perDivisi[$target->id_divisi] ?? [], fn ($k) => $k->id != $target->id_atasan));
                 $m = count($lingkar);
                 $idx = array_search($target->id, array_column($lingkar, 'id'));
@@ -557,7 +490,6 @@ class HrPortalController extends Controller
                 }
             }
 
-            // Lintas divisi: pergeseran tetap, lalu maju sampai ketemu orang divisi lain.
             for ($j = 1; $j <= $jumlahLintas; $j++) {
                 for ($langkah = 0; $langkah < $total; $langkah++) {
                     $calon = $karyawan[($posisi + $geser * $j + $langkah) % $total];
@@ -579,7 +511,6 @@ class HrPortalController extends Controller
 
         $karyawan = DB::table('karyawan')->where('role', '!=', 'hr_admin')->get();
         $karyawanById = $karyawan->keyBy('id');
-        $byDivisi = $karyawan->groupBy('id_divisi');
         $empMap = Schema::hasTable('employees') ? DB::table('employees')->pluck('id', 'kode') : collect();
 
         $existingPenugasan = DB::table('penugasan')
@@ -662,10 +593,10 @@ class HrPortalController extends Controller
         $jumlahDibuat = count($insertPenugasan);
         $this->logAksi('Generate Matriks', "Menghasilkan {$jumlahDibuat} penugasan 360° otomatis pada periode {$periodeHr->nama_periode}");
 
-        return back()->with('success', "Matriks Penilai 360° (5 arah) berhasil di-generate & dikirim ke Portal Karyawan! ({$jumlahDibuat} tugas baru).");
+        return back()->with('success', "Matriks Penilai 360° berhasil di-generate & dikirim ke Portal Karyawan! ({$jumlahDibuat} tugas baru).");
     }
 
-    public function updateBobot(Request $request)
+public function updateBobot(Request $request)
     {
         if ($request->has('bobot')) {
             DB::transaction(function () use ($request) {
@@ -675,12 +606,77 @@ class HrPortalController extends Controller
                         'updated_at' => now(),
                     ]);
                 }
+
+                // Sinkronkan bobot_persen pada tabel kompetensi agar total tiap jenis sesuai bobot Core & Teknis
+                foreach (['Core', 'Teknis'] as $jenis) {
+                    if (! isset($request->bobot[$jenis])) {
+                        continue;
+                    }
+                    $targetJenis = (float) $request->bobot[$jenis];
+                    $items = DB::table('kompetensi')->where('jenis_kompetensi', $jenis)->get();
+                    $jumlah = $items->count();
+
+                    if ($jumlah > 0) {
+                        $perItem = round($targetJenis / $jumlah, 2);
+                        DB::table('kompetensi')
+                            ->where('jenis_kompetensi', $jenis)
+                            ->update([
+                                'bobot_persen' => $perItem,
+                                'updated_at' => now(),
+                            ]);
+                    }
+                }
             });
         }
 
-        $this->logAksi('Update Bobot', 'Memperbarui konfigurasi bobot penilaian 360°');
+        $this->logAksi('Update Bobot', 'Memperbarui konfigurasi bobot penilaian 360° & menyinkronkan bobot kamus kompetensi');
 
-        return back()->with('success', 'Konfigurasi bobot penilaian berhasil disimpan dan diterapkan ke perhitungan skor!');
+        return back()->with('success', 'Konfigurasi bobot penilaian berhasil disimpan & disinkronkan ke Kamus Kompetensi!');
+    }
+
+    public function storeKompetensi(Request $request)
+    {
+        $request->validate([
+            'nama_kompetensi' => 'required|string|max:150',
+            'jenis_kompetensi' => 'required|in:Core,Teknis',
+            'bobot_persen' => 'required|numeric|min:1|max:100',
+        ]);
+
+        DB::table('kompetensi')->insert([
+            'id_divisi' => $request->jenis_kompetensi === 'Teknis' ? $request->id_divisi : null,
+            'nama_kompetensi' => $request->nama_kompetensi,
+            'jenis_kompetensi' => $request->jenis_kompetensi,
+            'bobot_persen' => $request->bobot_persen,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', "Kompetensi {$request->nama_kompetensi} ({$request->bobot_persen}%) berhasil ditambahkan.");
+    }
+
+    public function exportKompetensi()
+    {
+        $data = DB::table('kompetensi as k')
+            ->leftJoin('divisi as d', 'k.id_divisi', '=', 'd.id')
+            ->select('k.id', 'k.nama_kompetensi', 'k.jenis_kompetensi', 'd.nama_divisi', 'k.bobot_persen')
+            ->get();
+        $filename = 'Kamus_Kompetensi_SIKAP_'.date('Ymd').'.csv';
+
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => "attachment; filename=\"$filename\"",
+        ];
+
+        $callback = function () use ($data) {
+            $file = fopen('php://output', 'w');
+            fputcsv($file, ['ID', 'Nama Kompetensi', 'Jenis', 'Cakupan Divisi', 'Bobot (%)']);
+            foreach ($data as $row) {
+                fputcsv($file, [$row->id, $row->nama_kompetensi, $row->jenis_kompetensi, $row->nama_divisi ?? 'Seluruh Divisi (Universal)', $row->bobot_persen]);
+            }
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 
     // 3. HALAMAN BANK PERTANYAAN BARS
@@ -754,61 +750,7 @@ class HrPortalController extends Controller
         return back()->with('success', 'Pertanyaan berhasil dihapus dari bank soal.');
     }
 
-    // 4. HALAMAN MATRIKS KOMPETENSI
-    public function kompetensi()
-    {
-        $divisiList = DB::table('divisi')->get();
-        $kompetensiList = DB::table('kompetensi as k')
-            ->leftJoin('divisi as d', 'k.id_divisi', '=', 'd.id')
-            ->select('k.*', 'd.nama_divisi')
-            ->get();
-
-        return view('hr.kompetensi', compact('divisiList', 'kompetensiList'));
-    }
-
-    public function storeKompetensi(Request $request)
-    {
-        $request->validate([
-            'nama_kompetensi' => 'required|string|max:150',
-            'jenis_kompetensi' => 'required|in:Core,Teknis',
-            'bobot_persen' => 'required|numeric|min:1|max:100',
-        ]);
-
-        DB::table('kompetensi')->insert([
-            'id_divisi' => $request->jenis_kompetensi === 'Teknis' ? $request->id_divisi : null,
-            'nama_kompetensi' => $request->nama_kompetensi,
-            'jenis_kompetensi' => $request->jenis_kompetensi,
-            'bobot_persen' => $request->bobot_persen,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return back()->with('success', "Kompetensi {$request->nama_kompetensi} berhasil ditambahkan.");
-    }
-
-    public function exportKompetensi()
-    {
-        $data = DB::table('kompetensi')->get();
-        $filename = 'Kamus_Kompetensi_SIKAP_'.date('Ymd').'.csv';
-
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => "attachment; filename=\"$filename\"",
-        ];
-
-        $callback = function () use ($data) {
-            $file = fopen('php://output', 'w');
-            fputcsv($file, ['ID', 'Nama Kompetensi', 'Jenis', 'Bobot (%)']);
-            foreach ($data as $row) {
-                fputcsv($file, [$row->id, $row->nama_kompetensi, $row->jenis_kompetensi, $row->bobot_persen]);
-            }
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
-    }
-
-    // 5. HALAMAN REKAP LAPORAN 360 & KALIBRASI
+    // 4. HALAMAN REKAP LAPORAN 360 & KALIBRASI
     public function laporan()
     {
         $this->syncDariPortalKaryawan();
@@ -878,6 +820,24 @@ class HrPortalController extends Controller
             'diri' => (float) (DB::table('pengaturan_bobot')->where('nama_bobot', 'Self')->value('persentase') ?? 10),
         ];
 
+        $bobotJenis = [
+            'Core' => (float) (DB::table('pengaturan_bobot')->where('nama_bobot', 'Core')->value('persentase') ?? 50),
+            'Teknis' => (float) (DB::table('pengaturan_bobot')->where('nama_bobot', 'Teknis')->value('persentase') ?? 50),
+        ];
+
+        $metaByCompId = [];
+        if (Schema::hasTable('competencies') && Schema::hasTable('kompetensi')) {
+            $hrKompMap = DB::table('kompetensi')->get(['nama_kompetensi', 'jenis_kompetensi', 'bobot_persen'])
+                ->mapWithKeys(fn ($k) => [mb_strtolower(trim($k->nama_kompetensi)) => $k]);
+            foreach (DB::table('competencies')->get(['id', 'nama']) as $c) {
+                $hrKomp = $hrKompMap[mb_strtolower(trim($c->nama))] ?? null;
+                $metaByCompId[$c->id] = [
+                    'jenis' => $hrKomp->jenis_kompetensi ?? 'Core',
+                    'bobot' => (float) ($hrKomp->bobot_persen ?? 0),
+                ];
+            }
+        }
+
         $namaSumberLabel = [
             'atasan' => 'Atasan Langsung',
             'setim' => 'Rekan Satu Divisi',
@@ -891,15 +851,50 @@ class HrPortalController extends Controller
                 ->join('assessment_scores as s', 'a.id', '=', 's.assessment_id')
                 ->where('a.period_id', $periodEmp->id)
                 ->where('a.status', 'selesai')
-                ->select('a.dinilai_id', 'a.id as assessment_id', 'a.sumber', 's.skor')
+                ->select('a.dinilai_id', 'a.id as assessment_id', 'a.sumber', 's.competency_id', 's.skor')
                 ->get()
                 ->groupBy('dinilai_id')
             : collect();
 
+        $hitungSkorTertimbangJenis = function ($rows) use ($metaByCompId, $bobotJenis) {
+            if ($rows->isEmpty()) {
+                return null;
+            }
+            $totalBobotJenis = 0.0;
+            $nilaiBobotJenis = 0.0;
+
+            foreach (['Core', 'Teknis'] as $jenis) {
+                $subset = $rows->filter(fn ($r) => ($metaByCompId[$r->competency_id]['jenis'] ?? 'Core') === $jenis);
+                if ($subset->isEmpty() || ($bobotJenis[$jenis] ?? 0) <= 0) {
+                    continue;
+                }
+
+                // Rata-rata per kompetensi dulu, lalu timbang dengan bobot_persen tiap kompetensi (jika > 0)
+                $perKomp = $subset->groupBy('competency_id');
+                $totalBobotKomp = 0.0;
+                $nilaiBobotKomp = 0.0;
+                foreach ($perKomp as $compId => $compRows) {
+                    $bobotKomp = $metaByCompId[$compId]['bobot'] ?? 0;
+                    if ($bobotKomp > 0) {
+                        $totalBobotKomp += $bobotKomp;
+                        $nilaiBobotKomp += (float) $compRows->avg('skor') * $bobotKomp;
+                    }
+                }
+                $skorJenis = $totalBobotKomp > 0
+                    ? ($nilaiBobotKomp / $totalBobotKomp)
+                    : (float) $subset->avg('skor');
+
+                $totalBobotJenis += $bobotJenis[$jenis];
+                $nilaiBobotJenis += $skorJenis * $bobotJenis[$jenis];
+            }
+
+            return $totalBobotJenis > 0 ? round($nilaiBobotJenis / $totalBobotJenis, 2) : round((float) $rows->avg('skor'), 2);
+        };
+
         $karyawanList = DB::table('karyawan')->where('role', '!=', 'hr_admin')->get();
         $kompetensiDefault = DB::table('kompetensi')->first();
 
-        DB::transaction(function () use ($karyawanList, $empMap, $semuaSkorAsli, $bobotMap, $namaSumberLabel, $periodeAktif, $kompetensiDefault) {
+        DB::transaction(function () use ($karyawanList, $empMap, $semuaSkorAsli, $bobotMap, $namaSumberLabel, $periodeAktif, $kompetensiDefault, $hitungSkorTertimbangJenis) {
             foreach ($karyawanList as $k) {
                 $empId = $empMap[$k->username] ?? null;
                 $skorAsli = $empId ? ($semuaSkorAsli[$empId] ?? collect()) : collect();
@@ -910,7 +905,7 @@ class HrPortalController extends Controller
                     if ($rows->isNotEmpty()) {
                         $perSumber[$s] = [
                             'jumlah' => $rows->unique('assessment_id')->count(),
-                            'rata' => round((float) $rows->avg('skor'), 2),
+                            'rata' => $hitungSkorTertimbangJenis($rows),
                         ];
                     }
                 }
@@ -1022,9 +1017,9 @@ class HrPortalController extends Controller
             }
         });
 
-        $this->logAksi('Kalkulasi Rekap 360', 'Menjalankan perhitungan agregasi skor asli dari kuesioner dengan perlindungan anonimitas < 3 penilai.');
+        $this->logAksi('Kalkulasi Rekap 360', 'Menjalankan perhitungan agregasi skor asli berdasarkan bobot Core/Teknis, bobot kompetensi & sumber penilai.');
 
-        return back()->with('success', 'Kalkulasi Skor 360° dari hasil penilaian asli selesai! Sumber < 3 penilai otomatis digabung menjadi "Rekan & Lainnya".');
+        return back()->with('success', 'Kalkulasi Skor 360° selesai dengan menerapkan bobot Core/Teknis & bobot kompetensi terbaru!');
     }
 
     public function simpanKalibrasi(Request $request, $idRekap)

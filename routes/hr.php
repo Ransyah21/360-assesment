@@ -12,11 +12,14 @@ Route::prefix('hr')->name('hr.')->middleware(['auth', EnsureHr::class])->control
     Route::post('/karyawan/{id}/buka-blokir', 'bukaBlokir')->name('karyawan.unblock');
     Route::post('/pengingat', 'kirimPengingat')->name('pengingat');
 
-    // 2. Periode & Bobot
+    // 2. Periode, Bobot & Kamus Kompetensi
     Route::get('/periode', 'periode')->name('periode');
     Route::post('/periode', 'storePeriode')->name('periode.store');
     Route::post('/periode/{id}/toggle-status', 'toggleStatusPeriode')->name('periode.toggle');
     Route::post('/bobot', 'updateBobot')->name('bobot.update');
+    Route::get('/kompetensi', fn () => redirect('/hr/periode#kamus-kompetensi'))->name('kompetensi');
+    Route::post('/kompetensi', 'storeKompetensi')->name('kompetensi.store');
+    Route::get('/kompetensi/export', 'exportKompetensi')->name('kompetensi.export');
 
     // 3. Bank Pertanyaan BARS
     Route::get('/kuesioner', 'kuesioner')->name('kuesioner');
@@ -24,12 +27,7 @@ Route::prefix('hr')->name('hr.')->middleware(['auth', EnsureHr::class])->control
     Route::post('/pertanyaan/{id}/toggle', 'togglePertanyaan')->name('pertanyaan.toggle');
     Route::delete('/pertanyaan/{id}', 'deletePertanyaan')->name('pertanyaan.delete');
 
-    // 4. Matriks Kompetensi
-    Route::get('/kompetensi', 'kompetensi')->name('kompetensi');
-    Route::post('/kompetensi', 'storeKompetensi')->name('kompetensi.store');
-    Route::get('/kompetensi/export', 'exportKompetensi')->name('kompetensi.export');
-
-    // 5. Rekap Laporan 360, Kalibrasi & PDF
+    // 4. Rekap Laporan 360, Kalibrasi & PDF
     Route::get('/laporan', 'laporan')->name('laporan');
     Route::post('/laporan/hitung', 'hitungRekap360')->name('laporan.hitung');
     Route::post('/laporan/{idRekap}/kalibrasi', 'simpanKalibrasi')->name('laporan.kalibrasi');

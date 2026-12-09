@@ -119,13 +119,47 @@ class DataSikap
             'id' => $k->kode, 'jabatan' => $k->jabatan, 'divisi' => $k->divisi, 'rata_divisi' => (float) $k->skor_rata];
     }
 
-    /** Tugas penilaian milik karyawan yang login. Penilaian diri sendiri tidak ikut. */
+    /** Cek apakah karyawan memiliki jabatan pimpinan divisi (bukan staf). */
+    private static function isAtasanDivisi(object $karyawan): bool
+    {
+        $jabatan = mb_strtolower(trim((string) ($karyawan->jabatan ?? '')));
+        $peran = mb_strtolower(trim((string) ($karyawan->peran ?? '')));
+
+        if ($peran === 'atasan') {
+            return true;
+        }
+
+        $isStaf = str_starts_with($jabatan, 'staf') || str_starts_with($jabatan, 'staff');
+
+        return ! $isStaf && (
+            str_contains($jabatan, 'head')
+            || str_contains($jabatan, 'direktur')
+            || str_contains($jabatan, 'supervisor')
+        );
+    }
+
+    /** Tugas penilaian milik karyawan yang login. Jika Atasan, hanya menilai sesama Atasan tiap divisi. */
+   /** Tugas penilaian milik karyawan yang login. Tidak termasuk menilai atasan dari divisi lain. */
     private static function tugas()
     {
+        $penilai = self::karyawan();
+
         return DB::table('assessments')
-            ->where('period_id', self::periode()['id'])
-            ->where('penilai_id', self::karyawan()->id)
-            ->where('assessments.sumber', '!=', 'diri');
+            ->where('assessments.period_id', self::periode()['id'])
+            ->where('assessments.penilai_id', $penilai->id)
+            ->where('assessments.sumber', '!=', 'diri')
+            ->whereNotIn('assessments.dinilai_id', function ($sub) use ($penilai) {
+                $sub->select('id')
+                    ->from('employees')
+                    ->where('division_id', '!=', $penilai->division_id)
+                    ->whereRaw("LOWER(TRIM(jabatan)) NOT LIKE 'staf%'")
+                    ->whereRaw("LOWER(TRIM(jabatan)) NOT LIKE 'staff%'")
+                    ->where(function ($w) {
+                        $w->whereRaw("LOWER(jabatan) LIKE '%head%'")
+                            ->orWhereRaw("LOWER(jabatan) LIKE '%direktur%'")
+                            ->orWhereRaw("LOWER(jabatan) LIKE '%supervisor%'");
+                    });
+            });
     }
 
     public static function penugasan(): array
