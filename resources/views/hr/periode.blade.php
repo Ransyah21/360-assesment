@@ -2,22 +2,14 @@
 @section('title', 'Periode Penilaian & Konfigurasi')
 
 @section('content')
-<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
+<<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
     <div>
         <span class="text-[11px] font-bold uppercase tracking-wider text-teal-300">Manajemen Siklus &amp; Kuesioner</span>
         <h1 class="text-2xl font-bold tracking-tight mt-0.5">Periode Penilaian &amp; Konfigurasi 360°</h1>
-        <p class="text-xs text-white/70 mt-1">Atur jadwal pembukaan periode, generate matriks penilai otomatis, dan atur bobot sumber penilai.</p>
+        <p class="text-xs text-white/70 mt-1">Atur jadwal pembukaan periode, isi pertanyaan per periode, dan atur bobot sumber penilai.</p>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-        <a href="{{ route('hr.periode') }}" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-white/15 border border-white/25 text-white">
-            <svg class="size-4 text-teal-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
-            Siklus &amp; Matriks
-        </a>
-        <a href="{{ route('hr.kuesioner') }}" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 border border-white/15 text-white/85">
-            <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            Bank Pertanyaan BARS
-        </a>
         <button type="button"
                 onclick="document.getElementById('modalBuatPeriode').classList.remove('hidden'); document.getElementById('modalBuatPeriode').classList.add('flex')"
                 class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-teal-300 hover:bg-teal-200 text-teal-950 shadow-lg cursor-pointer">
@@ -30,7 +22,7 @@
 <section class="panel rounded-2xl bg-slate-100 text-slate-900 p-5 lg:p-6">
     <div class="mb-4">
         <h2 class="text-base font-bold text-slate-900">Daftar Siklus Periode Evaluasi</h2>
-        <p class="text-xs text-slate-500">Aktifkan periode untuk membuka pengisian di portal karyawan, lalu generate matriks penilai.</p>
+        <p class="text-xs text-slate-500">Aktifkan periode untuk membuka pengisian di portal karyawan. Tugas penilai dibuat otomatis.</p>
     </div>
 
     <div class="overflow-x-auto rounded-xl bg-white border border-slate-200/70">
@@ -56,20 +48,14 @@
                     </td>
                     <td class="py-3.5 px-4 text-right">
                         <div class="inline-flex flex-wrap items-center justify-end gap-2">
-                            <form action="{{ route('hr.periode.generate', $p->id) }}" method="POST" class="inline">
-                                @csrf
-                                <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 text-white font-semibold cursor-pointer">
-                                    <svg class="size-3.5 text-teal-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                                    Generate Matriks Penilai
-                                </button>
-                            </form>
+                            <a href="{{ route('hr.kuesioner', ['periode' => $p->id]) }}" class="px-3 py-1.5 rounded-lg bg-emerald-950 text-white font-semibold">Bank Pertanyaan</a>
                             <form action="{{ route('hr.periode.toggle', $p->id) }}" method="POST" class="inline">
                                 @csrf
                                 <button type="submit" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer">
                                     {{ $p->status === 'Active' ? 'Tutup Periode' : 'Aktifkan Periode' }}
                                 </button>
                             </form>
-                        </div>
+                        </div> 
                     </td>
                 </tr>
                 @endforeach
@@ -147,7 +133,6 @@
             <div>
                 <label class="font-bold block mb-1">Status Awal</label>
                 <select name="status" class="w-full border border-slate-300 rounded-xl p-2.5 bg-white">
-                    <option value="Active">Active (Langsung Buka Penilaian)</option>
                     <option value="Draft">Draft</option>
                     <option value="Scheduled">Scheduled</option>
                 </select>

@@ -37,6 +37,9 @@ class PenilaianController extends Controller
         $request->validate(['penugasan' => ['required', Rule::in(array_keys(DataSikap::penugasan()))]]);
         $idTugas = (int) $request->input('penugasan');
         $daftar = DataSikap::pertanyaan(DataSikap::penugasan()[$idTugas]['sumber']);
+                abort_if(! $daftar, 422, 'Belum ada soal untuk penugasan ini.');
+
+        abort_if(! $daftar, 422, 'Belum ada soal untuk penugasan ini.');
 
         // Pastikan soal tidak berubah sejak halaman dibuka (misalnya HR menyunting bank soal).
         $tanda = md5(json_encode(array_column($daftar, 'pertanyaan_id')));

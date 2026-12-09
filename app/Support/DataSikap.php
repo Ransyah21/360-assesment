@@ -70,7 +70,8 @@ class DataSikap
 
     private static function tugas()
     {
-        return DB::table('assessments')->where('period_id', self::periode()['id'])->where('penilai_id', self::karyawan()->id);
+           return DB::table('assessments')->where('period_id', self::periode()['id'])->where('penilai_id', self::karyawan()->id)
+            ->where('assessments.sumber', '!=', 'diri');
     }
 
     public static function penugasan(): array
@@ -121,7 +122,9 @@ class DataSikap
             $baris = DB::table('pertanyaan as p')
                 ->join('kompetensi as k', 'k.id', '=', 'p.id_kompetensi')
                 ->join('competencies as c', 'c.nama', '=', 'k.nama_kompetensi')
+                ->join('periode as pr', 'pr.id', '=', 'p.id_periode')
                 ->where('p.is_aktif', true)
+                ->where('pr.nama_periode', self::periode()['nama'])
                 ->orderBy('c.id')->orderBy('p.id')
                 ->get(['p.id as pertanyaan_id', 'p.teks_pertanyaan', 'p.rubrik_1', 'p.rubrik_2', 'p.rubrik_3',
                     'p.rubrik_4', 'p.rubrik_5', 'p.target_rater', 'p.wajib_catatan', 'c.id as competency_id', 'c.nama']);
@@ -140,15 +143,10 @@ class DataSikap
             }
         }
 
-        if (! $daftar) {
-            foreach (self::kompetensi() as $id => $k) {
-                $daftar[] = ['pertanyaan_id' => null, 'competency_id' => $id, 'kompetensi' => $k['nama'],
-                    'teks' => $k['deskripsi'], 'rubrik' => array_fill(1, 5, null), 'wajib' => false];
-            }
-        }
-
-        return array_combine(range(1, count($daftar)), $daftar);
+        return $daftar ? array_combine(range(1, count($daftar)), $daftar) : [];
     }
+
+    /** Periode terakhir yang sudah ditutup dan punya penilaian selesai, dipakai untuk laporan. */
 
     /** Catatan wajib untuk skor 1 dan 5, atau untuk semua skor bila soal ditandai wajib oleh HR. */
     public static function catatanWajib(?int $skor, bool $wajibSoal): bool
@@ -159,7 +157,8 @@ class DataSikap
     /** Periode terakhir yang sudah ditutup, dipakai untuk laporan. */
     public static function periodeLaporan(): ?object
     {
-        return DB::table('periods')->where('aktif', false)->orderByDesc('selesai')->first();
+        return DB::table('periods')->where('aktif', false)
+            ->whereIn('id', DB::table('assessments')->where('status', 'selesai')->select('period_id'))->orderByDesc('selesai')->first();
     }
 
     /** Jumlah penilai dan skor rata-rata per kompetensi untuk setiap sumber. */

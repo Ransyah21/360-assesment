@@ -186,15 +186,30 @@ class HrPortalController extends Controller
         $karyawanList = $queryKaryawan->orderBy('k.id')->get();
 
         $penugasanPeriode = $periodeAktif
-            ? DB::table('penugasan')->where('id_periode', $periodeAktif->id)->get(['id_penilai', 'status'])
+            ? DB::table('penugasan')->where('id_periode', $periodeAktif->id)->get(['id_penilai', 'status', 'hubungan'])
             : collect();
         $penugasanByPenilai = $penugasanPeriode->groupBy('id_penilai');
+
+        $soal = $periodeAktif ? DB::table('pertanyaan as p')->join('kompetensi as k', 'k.id', '=', 'p.id_kompetensi')
+            ->where('p.id_periode', $periodeAktif->id)->where('p.is_aktif', true)
+            ->get(['k.jenis_kompetensi as jenis', 'p.target_rater']) : collect();
 
         foreach ($karyawanList as $k) {
             $tugas = $penugasanByPenilai[$k->id] ?? collect();
             $totalTugas = $tugas->count();
             $selesaiTugas = $tugas->where('status', 'Submitted')->count();
 
+            $k->soal = [];
+            foreach (['Core', 'Teknis'] as $jenis) {
+                $total = $isi = 0;
+                foreach ($tugas as $t) {
+                    $n = $soal->filter(fn ($q) => $q->jenis === $jenis
+                        && in_array($t->hubungan, json_decode($q->target_rater ?? '[]', true) ?: [$t->hubungan]))->count();
+                    $total += $n;
+                    $isi += $t->status === 'Submitted' ? $n : 0;
+                }
+                $k->soal[$jenis] = "$isi/$total";
+            }
             $k->total_tugas = $totalTugas;
             $k->selesai_tugas = $selesaiTugas;
             $k->persen = $totalTugas > 0 ? round(($selesaiTugas / $totalTugas) * 100) : 0;
@@ -222,9 +237,10 @@ class HrPortalController extends Controller
         $totalSelesaiForm = $penugasanPeriode->where('status', 'Submitted')->count();
         $persenTotal = $totalSemuaForm > 0 ? round(($totalSelesaiForm / $totalSemuaForm) * 100, 1) : 0;
 
-        $rerataSkor = Schema::hasTable('assessment_scores') && DB::table('assessment_scores')->exists()
-            ? round((float) DB::table('assessment_scores')->avg('skor'), 2)
-            : (DB::table('detail_skor')->avg('skor') ?? 0);
+        $rerataSkor = round((float) DB::table('assessment_scores as s')
+            ->join('assessments as a', 'a.id', '=', 's.assessment_id')
+            ->join('periods as p', 'p.id', '=', 'a.period_id')
+            ->where('p.nama', $periodeAktif?->nama_periode)->avg('s.skor'), 2);
 
         $semuaAtasan = DB::table('karyawan')->where('role', '!=', 'hr_admin')->orderBy('nama_lengkap')->get();
 
@@ -437,12 +453,8 @@ class HrPortalController extends Controller
             'nama_periode' => 'required|string|max:100',
             'tanggal_mulai' => 'required|date',
             'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai',
-            'status' => 'required|in:Draft,Scheduled,Active,Closed,Archived',
+            'status' => 'required|in:Draft,Scheduled,Closed,Archived',
         ]);
-
-        if ($request->status === 'Active') {
-            DB::table('periode')->where('status', 'Active')->update(['status' => 'Closed']);
-        }
 
         $id = DB::table('periode')->insertGetId([
             'nama_periode' => $request->nama_periode,
@@ -456,13 +468,17 @@ class HrPortalController extends Controller
         $this->syncPeriodeKeEmployees(DB::table('periode')->where('id', $id)->first());
         $this->logAksi('Buat Periode', "Membuat periode evaluasi: {$request->nama_periode}");
 
-        return back()->with('success', "Periode {$request->nama_periode} berhasil dibuat dan disinkronkan ke Portal Karyawan!");
+        return back()->with('success', "Periode {$request->nama_periode} berhasil dibuat. Isi bank pertanyaannya, lalu aktifkan.");
     }
 
     public function toggleStatusPeriode($id)
     {
         $periode = DB::table('periode')->where('id', $id)->firstOrFail();
         $statusBaru = $periode->status === 'Active' ? 'Closed' : 'Active';
+
+        if ($statusBaru === 'Active' && ! DB::table('pertanyaan')->where('id_periode', $id)->where('is_aktif', true)->exists()) {
+            return back()->with('error', 'Isi dulu bank pertanyaan periode ini sebelum diaktifkan.');
+        }
 
         if ($statusBaru === 'Active') {
             DB::table('periode')->where('status', 'Active')->update(['status' => 'Closed']);
@@ -474,6 +490,9 @@ class HrPortalController extends Controller
         ]);
 
         $this->syncPeriodeKeEmployees(DB::table('periode')->where('id', $id)->first());
+        if ($statusBaru === 'Active') {
+            $this->generateMatriks($id);
+        }
         $this->logAksi('Ubah Status Periode', "Periode {$periode->nama_periode} diubah menjadi {$statusBaru}");
 
         return back()->with('success', "Status periode {$periode->nama_periode} diubah menjadi {$statusBaru}.");
@@ -517,8 +536,7 @@ class HrPortalController extends Controller
         }
 
         foreach ($karyawan as $posisi => $target) {
-            $tambah($target, $target, 'Self', 'diri');
-
+    
             $atasan = null;
             foreach ($karyawan as $k) {
                 if ($k->id == $target->id_atasan) {
@@ -554,7 +572,7 @@ class HrPortalController extends Controller
         return $pasangan;
     }
 
-    public function generateMatriks($idPeriode)
+    private function generateMatriks($idPeriode)
     {
         $periodeHr = DB::table('periode')->where('id', $idPeriode)->firstOrFail();
         $periodEmpId = $this->syncPeriodeKeEmployees($periodeHr);
@@ -626,7 +644,7 @@ class HrPortalController extends Controller
             }
         };
 
-        foreach ($this->susunPasangan($karyawan->all()) as [$idPenilai, $idDinilai, $hubungan, $sumber]) {
+        foreach ($this->susunPasangan($karyawan->all(), $karyawan->count(), $karyawan->count()) as [$idPenilai, $idDinilai, $hubungan, $sumber]) {
             $tambahTugas($karyawanById[$idPenilai], $karyawanById[$idDinilai], $hubungan, $sumber);
         }
 
@@ -666,22 +684,28 @@ class HrPortalController extends Controller
     }
 
     // 3. HALAMAN BANK PERTANYAAN BARS
-    public function kuesioner()
+    public function kuesioner(Request $request)
     {
+        $periode = DB::table('periode')->where('id', $request->query('periode'))->first();
+        if (! $periode) {
+            return redirect()->route('hr.periode');
+        }
         $kompetensiList = DB::table('kompetensi')->get();
         $pertanyaanList = DB::table('pertanyaan as p')
             ->join('kompetensi as k', 'p.id_kompetensi', '=', 'k.id')
             ->select('p.*', 'k.nama_kompetensi', 'k.jenis_kompetensi')
             ->orderBy('k.jenis_kompetensi')
             ->orderBy('p.id')
+            ->where('p.id_periode', $periode->id)
             ->get();
 
-        return view('hr.kuesioner', compact('kompetensiList', 'pertanyaanList'));
+        return view('hr.kuesioner', compact('periode', 'kompetensiList', 'pertanyaanList'));
     }
 
     public function storePertanyaan(Request $request)
     {
         $request->validate([
+            'id_periode' => 'required|exists:periode,id',
             'id_kompetensi' => 'required|exists:kompetensi,id',
             'teks_pertanyaan' => 'required|string',
             'rubrik_1' => 'required|string',
@@ -692,6 +716,7 @@ class HrPortalController extends Controller
         ]);
 
         DB::table('pertanyaan')->insert([
+            'id_periode' => $request->id_periode,
             'id_kompetensi' => $request->id_kompetensi,
             'teks_pertanyaan' => $request->teks_pertanyaan,
             'rubrik_1' => $request->rubrik_1,
