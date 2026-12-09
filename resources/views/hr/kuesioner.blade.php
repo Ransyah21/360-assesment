@@ -14,10 +14,7 @@
             <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
             Siklus &amp; Matriks
         </a>
-        <a href="{{ route('hr.kuesioner') }}" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-white/15 border border-white/25 text-white">
-            <svg class="size-4 text-teal-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            Bank Pertanyaan ({{ $pertanyaanList->count() }})
-        </a>
+        <span class="text-xs font-bold">Soal {{ $periode->nama_periode }} ({{ $pertanyaanList->count() }})</span>
         <button type="button"
                 onclick="document.getElementById('modalTambahSoal').classList.remove('hidden'); document.getElementById('modalTambahSoal').classList.add('flex')"
                 class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-teal-300 hover:bg-teal-200 text-teal-950 shadow-lg cursor-pointer">
@@ -84,7 +81,7 @@
 
 <div id="modalTambahSoal" class="fixed inset-0 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50 overflow-y-auto">
     <form action="{{ route('hr.pertanyaan.store') }}" method="POST" class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-3 my-8 text-slate-900">
-        @csrf
+        @csrf<input type="hidden" name="id_periode" value="{{ $periode->id }}">
         <div class="flex justify-between items-center border-b border-slate-200 pb-3">
             <h3 class="text-base font-bold text-slate-900">Tambah Butir Pertanyaan &amp; Rubrik BARS (1–5)</h3>
             <button type="button" onclick="document.getElementById('modalTambahSoal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>

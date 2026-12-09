@@ -27,8 +27,8 @@
         'diri' => 'Diri Sendiri', 'bawahan' => 'Atasan Anda', 'setim' => 'Rekan Satu Divisi',
         'atasan' => 'Bawahan Anda', 'lintas' => 'Rekan Lintas Divisi',
     ];
-    $urutan = ['diri', 'bawahan', 'setim', 'atasan', 'lintas'];
-    $kelompok = collect($penugasan)->groupBy('sumber');
+    $urutan = ['bawahan', 'setim', 'atasan', 'lintas'];
+    $kelompok = collect($penugasan)->groupBy('sumber', true);
 @endphp
 <section class="panel space-y-3">
     <h2 class="text-sm font-semibold">Pilih Karyawan yang Akan Dinilai</h2>
@@ -44,7 +44,7 @@
                     <h3 class="text-xs font-bold text-teal-200">{{ $labelTugas[$kunci] }}</h3>
                     <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $sudah === $daftar->count() ? 'bg-emerald-300 text-emerald-950' : 'bg-white/10' }}">{{ $sudah }}/{{ $daftar->count() }}</span>
                 </div>
-                <div class="space-y-2">
+                               <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
                     @foreach ($daftar as $no => $p)
                         @if (in_array($no, $selesai))
                             <div class="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs text-white/50">

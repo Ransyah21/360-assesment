@@ -56,41 +56,6 @@ class SikapSeeder extends Seeder
                 $kompetensiId[] = DB::table('competencies')->insertGetId(compact('nama', 'bobot', 'target', 'deskripsi'));
             }
 
-            $lalu = DB::table('periods')->insertGetId(['nama' => 'Q2 2026', 'mulai' => '2026-08-01', 'selesai' => '2026-08-05', 'aktif' => false]);
-            $kini = DB::table('periods')->insertGetId(['nama' => 'Q3 2026', 'mulai' => '2026-11-01', 'selesai' => '2026-11-05', 'aktif' => true]);
-
-            $nadia = $id['Nadia Kusuma'];
-
-            // Tugas Nadia pada periode aktif (belum diisi).
-            $tugas = ['Nadia Kusuma' => 'diri', 'Budi Santoso' => 'atasan', 'Siti Rahma' => 'setim', 'Andi Pratama' => 'setim',
-                'Lestari Putri' => 'lintas', 'Rizky Abdulloh Firman Saputra Bin Al Haq' => 'lintas'];
-            foreach ($tugas as $nama => $sumber) {
-                DB::table('assessments')->insert(['period_id' => $kini, 'penilai_id' => $nadia, 'dinilai_id' => $id[$nama],
-                    'sumber' => $sumber, 'created_at' => now(), 'updated_at' => now()]);
-            }
-
-            // Hasil periode sebelumnya untuk halaman Laporan.
-            $penilai = [
-                ['Nadia Kusuma', 'diri', [4, 4, 5, 4, 4, 4], null],
-                ['Budi Santoso', 'atasan', [4, 5, 5, 4, 4, 5], 'Memiliki inisiatif tinggi dalam menyelesaikan kendala tim.'],
-                ['Siti Rahma', 'setim', [4, 5, 5, 4, 4, 5], 'Komunikasi dan kolaborasi sangat baik.'],
-                ['Andi Pratama', 'setim', [4, 4, 5, 4, 3, 4], 'Sabar dalam membimbing anggota tim.'],
-                ['Lestari Putri', 'lintas', [5, 5, 5, 4, 4, 4], 'Responsif saat bekerja sama lintas divisi.'],
-                ['Doni Kurniawan', 'lintas', [4, 4, 4, 4, 4, 5], 'Pendelegasian tugas masih dapat ditingkatkan.'],
-            ];
-            foreach ($penilai as [$nama, $sumber, $skor, $saran]) {
-                $asesmen = DB::table('assessments')->insertGetId(['period_id' => $lalu, 'penilai_id' => $id[$nama], 'dinilai_id' => $nadia,
-                    'sumber' => $sumber, 'status' => 'selesai', 'saran' => $saran, 'created_at' => now(), 'updated_at' => now()]);
-                foreach ($kompetensiId as $i => $k) {
-                    DB::table('assessment_scores')->insert(['assessment_id' => $asesmen, 'competency_id' => $k,
-                        'skor' => $skor[$i], 'catatan' => 'Data contoh.']);
-                }
-            }
-
-            DB::table('development_plans')->insert([
-                ['employee_id' => $nadia, 'period_id' => $lalu, 'judul' => 'Pelatihan Kepemimpinan', 'prioritas' => 'Tinggi', 'isi' => 'Mengikuti pelatihan dan memimpin satu proyek lintas divisi.'],
-                ['employee_id' => $nadia, 'period_id' => $lalu, 'judul' => 'Berbagi Pengetahuan', 'prioritas' => 'Sedang', 'isi' => 'Mengadakan sesi berbagi pengetahuan secara rutin.'],
-            ]);
         });
     }
 }
