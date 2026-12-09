@@ -38,7 +38,17 @@ class DashboardController extends Controller
             }
         }
 
+                // Tahap timeline mengikuti status periode di portal HR.
+        $periodeHr = DB::table('periode')->where('status', 'Active')->first() ?? DB::table('periode')->orderByDesc('id')->first();
+        $tahapAktif = 1; // periode belum dibuka
+        if ($periodeHr?->status === 'Active') {
+            $tahapAktif = 2; // pengisian penilaian
+        } elseif ($periodeHr && DB::table('penugasan')->where('id_periode', $periodeHr->id)->exists()) {
+            $tahapAktif = DB::table('rekap_laporan')->where('id_periode', $periodeHr->id)->where('status_laporan', 'Published')->exists() ? 4 : 3;
+        }
+
         return view('dashboard', [
+            'tahapAktif' => $tahapAktif,
             'pengguna' => DataSikap::pengguna(),
             'penugasan' => $penugasan,
             'selesai' => $selesai,

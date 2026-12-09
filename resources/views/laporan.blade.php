@@ -3,6 +3,9 @@
 @section('subjudul', 'Hasil penilaian 360° dan rencana pengembangan Anda')
 
 @section('content')
+@if (! ($perspektif || $skorAkhir))
+<p class="rounded-2xl bg-slate-100 text-slate-900 p-5 text-sm">Belum ada hasil. Data muncul setelah penilaian diisi dan periodenya ditutup HR.</p>
+@else
 <section class="grid sm:grid-cols-3 gap-3">
     @foreach ([['Skor Akhir 360°', number_format($skorAkhir, 2), 'Dari skala 5,00'], ['Rata-rata Divisi', number_format($rataDivisi, 2), 'Divisi Anda'], ['Selisih', sprintf('%+.2f', $skorAkhir - $rataDivisi), 'Terhadap rata-rata']] as [$label, $nilai, $ket])
         <div class="kartu rounded-2xl bg-white/5 border border-white/10 p-4" style="--i: {{ $loop->index }}">
@@ -49,18 +52,20 @@
         @endforeach
     </div>
 </section>
+@endif
 @endsection
 
 @push('scripts')
 <script>
+addEventListener('beforeprint', () => Object.values(window.Chart?.instances ?? {}).forEach(c => c.resize()));
 const radar = @json($radar);
-new Chart(document.getElementById('radarLaporan'), {
+if (document.getElementById('radarLaporan')) new Chart(document.getElementById('radarLaporan'), {
     type: 'radar',
     data: { labels: radar.labels.map(l => l.split(' ')), datasets: [
         { label: 'Penilai Lain', data: radar.lain, borderColor: '#14532d', backgroundColor: 'rgba(20,83,45,.2)' },
         { label: 'Diri Sendiri', data: radar.diri, borderColor: '#d97706', borderDash: [5, 4], backgroundColor: 'transparent' },
     ] },
-    options: { maintainAspectRatio: false, scales: { r: { min: 3, max: 5 } } }
+    options: { maintainAspectRatio: false, scales: { r: { min: 0, max: 5 } } }
 });
 </script>
 @endpush

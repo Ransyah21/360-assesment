@@ -7,7 +7,7 @@
     $total = count($penugasan);
     $jumlahSelesai = count($selesai);
     $tahap = ['Masuk', 'Periode Aktif', 'Pengisian Penilaian', 'Rekapitulasi HR', 'Umpan Balik dan IDP'];
-    $tahapAktif = $jumlahSelesai === $total ? 3 : 2;
+
     $kpi = [
         ['Total Tugas', $total, 'Karyawan yang perlu dinilai'],
         ['Sudah Dinilai', $jumlahSelesai, "Progres $progres%"],

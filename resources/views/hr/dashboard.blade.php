@@ -183,7 +183,7 @@
                             </span>
                         @else
                             <div class="flex justify-between text-[11px] font-semibold mb-1">
-                                <span class="text-slate-500">{{ $k->selesai_tugas }}/{{ $k->total_tugas }} Tugas</span>
+                                <span class="text-slate-500">{{ $k->selesai_tugas }}/{{ $k->total_tugas }} Tugas · Core {{ $k->soal['Core'] }} · Teknis {{ $k->soal['Teknis'] }} soal</span>
                                 <span class="text-emerald-800">{{ $k->persen }}%</span>
                             </div>
                             <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">

@@ -3,6 +3,9 @@
 @section('subjudul', 'Standar perilaku, bobot penilaian, dan pencapaian kompetensi')
 
 @section('content')
+@if (! array_sum($skor))
+<p class="rounded-2xl bg-slate-100 text-slate-900 p-5 text-sm">Belum ada hasil. Data muncul setelah penilaian diisi dan periodenya ditutup HR.</p>
+@else
 <section class="panel rounded-2xl bg-slate-100 text-slate-900 p-4 lg:p-5">
     <h2 class="font-bold mb-4">Matriks 6 Kompetensi Utama</h2>
     <div class="grid md:grid-cols-2 2xl:grid-cols-3 gap-4">
@@ -29,4 +32,5 @@
         @endforeach
     </div>
 </section>
+@endif
 @endsection

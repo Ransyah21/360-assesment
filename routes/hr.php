@@ -16,7 +16,6 @@ Route::prefix('hr')->name('hr.')->middleware(['auth', EnsureHr::class])->control
     Route::get('/periode', 'periode')->name('periode');
     Route::post('/periode', 'storePeriode')->name('periode.store');
     Route::post('/periode/{id}/toggle-status', 'toggleStatusPeriode')->name('periode.toggle');
-    Route::post('/periode/{id}/generate-matriks', 'generateMatriks')->name('periode.generate');
     Route::post('/bobot', 'updateBobot')->name('bobot.update');
 
     // 3. Bank Pertanyaan BARS

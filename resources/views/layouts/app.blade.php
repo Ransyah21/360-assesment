@@ -71,7 +71,18 @@
         @keyframes naik { from { opacity: 0; transform: translateY(14px); } }
         @keyframes pudar { to { opacity: 0; } }
         @keyframes isi { from { width: 0; } }
-        @media print { #sisi, #bawah, .tanpa-cetak { display: none !important; } body { background: #16302b; print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+                @media print {
+            @page { size: A4; margin: 12mm; }
+            #sisi, #bawah, .tanpa-cetak, main ~ footer { display: none !important; }
+            * { print-color-adjust: exact; -webkit-print-color-adjust: exact; animation: none !important; box-shadow: none !important; }
+            html, body { background: #fff !important; }
+            body, body header *, main > section:first-of-type * { color: #111 !important; }
+            header button, header form, header img { display: none !important; }
+            main > section { display: block !important; }
+            main > section:first-of-type { display: grid !important; grid-template-columns: repeat(3, 1fr); }
+            .panel, .kartu { break-inside: avoid; margin-bottom: 10px; border: 1px solid #ccc; }
+            canvas { max-width: 100% !important; }
+        }
     </style>
     @endverbatim
 </head>
