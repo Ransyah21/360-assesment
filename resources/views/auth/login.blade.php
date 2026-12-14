@@ -18,30 +18,31 @@
         body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #fff; background: linear-gradient(165deg, #022b2b 0%, #1d4140 45%, #5f6666 100%); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
         .halaman { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(420px, 1fr); }
         .kiri { position: relative; overflow: hidden; display: flex; flex-direction: column; }
-        .cincin { position: absolute; border: 1px solid rgb(255 255 255 / .07); border-radius: 50%; right: -18vw; bottom: -18vw; width: 46vw; height: 46vw; box-shadow: 0 0 0 5vw rgb(255 255 255 / .025), 0 0 0 11vw rgb(255 255 255 / .015); pointer-events: none; }
-        .cahaya { position: absolute; width: 50vmax; height: 50vmax; border-radius: 50%; top: -12vmax; left: 12%; background: radial-gradient(circle, rgb(45 212 191 / .24), transparent 65%); pointer-events: none; }
+        .cincin { position: absolute; border: 1px solid rgb(255 255 255 / .08); border-radius: 50%; right: -18vw; bottom: -18vw; width: 46vw; height: 46vw; box-shadow: 0 0 0 5vw rgb(255 255 255 / .03), 0 0 0 11vw rgb(255 255 255 / .018); pointer-events: none; animation: napas 7s ease-in-out infinite alternate; }
+        .cahaya { position: absolute; width: 50vmax; height: 50vmax; border-radius: 50%; top: -12vmax; left: 12%; background: radial-gradient(circle, rgb(45 212 191 / .28), transparent 65%); pointer-events: none; animation: gerak 11s ease-in-out infinite alternate; }
         .merek { position: relative; align-self: flex-start; display: flex; align-items: center; gap: 14px; padding: 20px 44px 22px clamp(24px, 5vw, 88px); background: rgb(255 255 255 / .18); border-radius: 0 0 36px 0; backdrop-filter: blur(10px); }
-        .kotak-logo { width: 46px; height: 46px; border-radius: 14px; background: #00595c; display: grid; place-items: center; font-weight: 800; box-shadow: 0 8px 20px rgb(0 0 0 / .25); }
-        .kotak-logo img { width: 34px; height: 34px; }
-        .nama-sikap { font-size: 28px; font-weight: 800; letter-spacing: .02em; background: linear-gradient(100deg, #7fe3d6 20%, #fff 40%, #c4c9c9 60%, #7fe3d6 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .kotak-logo { position: relative; width: 48px; height: 48px; border-radius: 15px; background: linear-gradient(145deg, #006b6e, #004346); display: grid; place-items: center; font-weight: 800; box-shadow: 0 8px 24px rgb(45 212 191 / .35); animation: putar .9s cubic-bezier(.3,1.6,.5,1) backwards, melayang 3.2s 1s ease-in-out infinite; transition: transform .3s; }
+        .merek:hover .kotak-logo { transform: scale(1.1) rotate(6deg); }
+        .kotak-logo img { width: 34px; height: 34px; object-fit: contain; }
+        .nama-sikap { font-size: 28px; font-weight: 800; letter-spacing: .02em; background: linear-gradient(100deg, #7fe3d6 20%, #fff 40%, #d3bd8f 60%, #7fe3d6 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: kilau 4.5s linear infinite; }
         .isi { position: relative; margin: auto 0; padding: 32px clamp(24px, 5vw, 88px) 40px; }
-        .lencana { display: inline-block; padding: 7px 18px; border-radius: 99px; background: #d3bd8f; color: #263332; font-size: 14px; font-weight: 500; font-style: italic; }
+        .lencana { display: inline-block; padding: 7px 18px; border-radius: 99px; background: #d3bd8f; color: #263332; font-size: 14px; font-weight: 600; font-style: italic; }
         h1 { margin-top: 20px; font-size: clamp(34px, min(4.4vw, 8vh), 76px); line-height: 1.07; letter-spacing: -.025em; font-weight: 800; font-style: italic; }
         h1 span { display: block; }
         h1 em { background: linear-gradient(90deg, #8df0df, #e4d3aa); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .12em; }
         .uraian { margin-top: 22px; max-width: 580px; font-size: clamp(15px, 1.05vw, 18px); line-height: 1.75; color: rgb(255 255 255 / .74); }
         .fitur { margin-top: 28px; max-width: 660px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
         .fitur div, .periode { border: 1px solid rgb(255 255 255 / .12); background: rgb(255 255 255 / .07); border-radius: 18px; backdrop-filter: blur(8px); }
-        .fitur div { padding: 16px 18px; transition: transform .25s, background .25s; }
-        .fitur div:hover { transform: translateY(-5px); background: rgb(255 255 255 / .14); }
+        .fitur div { padding: 16px 18px; transition: transform .25s, background .25s, border-color .25s; }
+        .fitur div:hover { transform: translateY(-5px); background: rgb(255 255 255 / .14); border-color: rgb(141 240 223 / .4); }
         .fitur b { display: block; font-size: 26px; color: #8df0df; line-height: 1.2; }
         .fitur small { font-size: 12.5px; color: rgb(255 255 255 / .7); }
         .periode { margin-top: 14px; display: inline-flex; align-items: center; gap: 16px; padding: 14px 22px; }
         .periode b { display: block; font-size: 15px; }
         .periode small { font-size: 12.5px; color: rgb(255 255 255 / .65); }
-        .titik { width: 11px; height: 11px; border-radius: 50%; background: #a3e635; }
-        .titik.mati { background: #94a3b8; }
-        .kanan { margin-top: 76px; border-radius: 96px 0 0 0; background: linear-gradient(180deg, #e6ecea, #c9cfce); color: #10292a; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 32px; box-shadow: -24px 0 60px rgb(0 0 0 / .18); }
+        .titik { width: 11px; height: 11px; border-radius: 50%; background: #a3e635; animation: denyut 1.8s ease-out infinite; }
+        .titik.mati { background: #94a3b8; animation: none; }
+        .kanan { margin-top: 76px; border-radius: 96px 0 0 0; background: linear-gradient(180deg, #e6ecea, #c9cfce); color: #10292a; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 32px; box-shadow: -24px 0 60px rgb(0 0 0 / .18); animation: geser .8s cubic-bezier(.2,.8,.2,1) backwards; }
         .wadah { width: 100%; max-width: 420px; }
         h2 { font-size: clamp(30px, 2.4vw, 40px); font-weight: 700; letter-spacing: -.02em; text-align: center; color: #06393a; }
         .sub { margin-top: 8px; text-align: center; font-size: 14.5px; color: #53686a; }
@@ -51,25 +52,26 @@
         .bidang { position: relative; }
         .bidang > svg { position: absolute; left: 17px; top: 50%; translate: 0 -50%; width: 20px; height: 20px; color: #5d7274; pointer-events: none; transition: color .2s; }
         .bidang:focus-within > svg { color: #00595c; }
-        input { width: 100%; height: 56px; padding: 0 52px 0 50px; font: 500 16px 'Plus Jakarta Sans', system-ui, sans-serif; color: inherit; background: rgb(255 255 255 / .7); border: 1.5px solid #fff; border-radius: 16px; outline: none; transition: border-color .2s, box-shadow .2s, background .2s; }
+        input { width: 100%; height: 56px; padding: 0 52px 0 50px; font: 500 16px 'Plus Jakarta Sans', system-ui, sans-serif; color: inherit; background: rgb(255 255 255 / .75); border: 1.5px solid #fff; border-radius: 16px; outline: none; transition: border-color .2s, box-shadow .2s, background .2s; }
         input::placeholder { color: #7d8f90; }
         input:focus { background: #fff; border-color: #00696c; box-shadow: 0 0 0 4px rgb(0 105 108 / .16); }
         #lihat { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: #5d7274; cursor: pointer; }
         #lihat:hover, #lihat[aria-pressed="true"] { background: #dcebe8; color: #00595c; }
         #lihat svg { width: 21px; height: 21px; }
         .catatan { margin-top: 6px; font-size: 12.5px; color: #92400e; }
-        .galat { margin-top: 22px; padding: 13px 16px; border-radius: 14px; background: #fee2e2; color: #991b1b; font-size: 13.5px; font-weight: 500; }
+        .galat { margin-top: 22px; padding: 13px 16px; border-radius: 14px; background: #fee2e2; color: #991b1b; font-size: 13.5px; font-weight: 600; animation: goyang .45s ease; }
         #tombol { position: relative; overflow: hidden; margin-top: 10px; width: 100%; height: 58px; border: 0; border-radius: 16px; background: linear-gradient(100deg, #00494c, #00716f); color: #fff; font: 700 16.5px 'Plus Jakarta Sans', system-ui, sans-serif; cursor: pointer; box-shadow: 0 12px 24px rgb(0 80 82 / .28); transition: transform .2s, box-shadow .2s; }
         #tombol:hover { transform: translateY(-2px); box-shadow: 0 16px 30px rgb(0 80 82 / .38); }
         #tombol:active { transform: scale(.98); }
         #tombol:disabled { opacity: .65; cursor: wait; }
-        #tombol::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .28) 50%, transparent 65%); translate: -100% 0; }
+        #tombol::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .32) 50%, transparent 65%); translate: -100% 0; }
         #tombol:hover::after { translate: 100% 0; transition: translate .7s; }
         .aman { margin-top: 28px; display: flex; gap: 14px; padding: 18px; border-radius: 18px; background: #f5f4ee; }
         .aman svg { flex: none; width: 22px; height: 22px; color: #6f8658; }
         .aman b { font-size: 14px; }
         .aman p { margin-top: 4px; font-size: 12.5px; line-height: 1.65; color: #556465; }
         .kaki { margin-top: 26px; text-align: center; font-size: 12px; color: #647778; }
+        .muncul { animation: naik .7s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i, 0) * 95ms); }
         @media (max-width: 960px) {
             .halaman { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
             h1 { font-size: clamp(32px, 8vw, 56px); }
@@ -78,13 +80,8 @@
         }
         @media (max-width: 560px) {
             .merek { padding: 14px 26px 16px 20px; }
-            .uraian { font-size: 14px; }
-            .fitur { gap: 8px; }
-            .fitur div { padding: 12px 10px; }
-            .fitur b { font-size: 20px; }
-            .fitur small { font-size: 11px; }
+            .fitur, .uraian { display: none; }
         }
-        @media (max-width: 560px) { .fitur, .uraian { display: none; } }
         @media (min-width: 961px) and (max-height: 760px) {
             .isi { padding-top: 16px; padding-bottom: 20px; }
             .uraian { margin-top: 14px; line-height: 1.6; }
@@ -94,24 +91,15 @@
             .grup { margin-bottom: 12px; } input, #tombol { height: 50px; } #lihat { top: 3px; }
             .aman { margin-top: 16px; padding: 13px 16px; }
         }
-        @media (prefers-reduced-motion: no-preference) {
-            .nama-sikap { animation: kilau 5s linear infinite; }
-            .cahaya { animation: gerak 12s ease-in-out infinite alternate; }
-            .cincin { animation: napas 8s ease-in-out infinite alternate; }
-            .logo { animation: putar .9s cubic-bezier(.3,1.6,.5,1) backwards; }
-            .muncul { animation: naik .7s ease backwards; animation-delay: calc(var(--i, 0) * 100ms); }
-            .kanan { animation: geser .8s cubic-bezier(.2,.8,.2,1) backwards; }
-            .titik { animation: denyut 1.8s ease-out infinite; }
-            .galat { animation: goyang .45s ease; }
-        }
         @keyframes kilau { to { background-position: -250% 0; } }
         @keyframes gerak { to { transform: translate(-14vmax, 20vmax) scale(1.3); } }
         @keyframes napas { to { transform: scale(1.12); } }
-        @keyframes putar { from { opacity: 0; rotate: -180deg; scale: .3; } }
-        @keyframes naik { from { opacity: 0; translate: 0 22px; } }
-        @keyframes geser { from { opacity: 0; translate: 70px 0; } }
+        @keyframes putar { from { opacity: 0; transform: rotate(-180deg) scale(.3); } }
+        @keyframes melayang { 50% { transform: translateY(-5px); } }
+        @keyframes naik { from { opacity: 0; transform: translateY(22px); } }
+        @keyframes geser { from { opacity: 0; transform: translateX(70px); } }
         @keyframes denyut { from { box-shadow: 0 0 0 0 rgb(163 230 53 / .7); } to { box-shadow: 0 0 0 11px rgb(163 230 53 / 0); } }
-        @keyframes goyang { 25% { translate: -8px 0; } 50% { translate: 8px 0; } 75% { translate: -4px 0; } }
+        @keyframes goyang { 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }
     </style>
     @endverbatim
 </head>
@@ -121,7 +109,7 @@
         <span class="cahaya" aria-hidden="true"></span>
         <span class="cincin" aria-hidden="true"></span>
         <div class="merek">
-            <span class="logo kotak-logo">@if ($logo)<img src="{{ asset('images/logo-sikap.png') }}" alt="">@else S @endif</span>
+            <span class="logo kotak-logo">@if ($logo)<img src="{{ asset('images/logo-sikap.png') }}" alt="SIKAP">@else S @endif</span>
             <span class="nama-sikap">SIKAP</span>
         </div>
         <div class="isi">

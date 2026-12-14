@@ -29,8 +29,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/penilaian', [PenilaianController::class, 'store'])->name('penilaian.store');
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan');
     Route::post('/profil/foto', [ProfilController::class, 'simpan'])->name('profil.foto');
+    Route::post('/profil/password', [\App\Http\Controllers\ProfilController::class, 'gantiPassword'])->name('profil.password');
     Route::delete('/profil/foto', [ProfilController::class, 'hapus'])->name('profil.foto.hapus');
     Route::post('/logout', [LoginController::class, 'keluar'])->name('logout');
 
     require __DIR__.'/hr.php';
 });
+
+Route::post('/hr/karyawan/{id}/toggle-aktif', [\App\Http\Controllers\Hr\HrPortalController::class, 'toggleAktifKaryawan'])->name('hr.karyawan.toggle-aktif')->middleware(['auth']);
