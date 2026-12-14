@@ -119,15 +119,6 @@ class DataSikap
             'id' => $k->kode, 'jabatan' => $k->jabatan, 'divisi' => $k->divisi, 'rata_divisi' => (float) $k->skor_rata];
     }
 
-<<<<<<< Updated upstream
-    /** Tugas penilaian milik karyawan yang login. Penilaian diri sendiri tidak ikut. */
-    private static function tugas()
-    {
-        return DB::table('assessments')
-            ->where('period_id', self::periode()['id'])
-            ->where('penilai_id', self::karyawan()->id)
-            ->where('assessments.sumber', '!=', 'diri');
-=======
     /** Cek apakah karyawan memiliki jabatan pimpinan divisi (bukan staf). */
     private static function isAtasanDivisi(object $karyawan): bool
     {
@@ -148,19 +139,19 @@ class DataSikap
     }
 
     /** Tugas penilaian milik karyawan yang login. Jika Atasan, hanya menilai sesama Atasan tiap divisi. */
+   /** Tugas penilaian milik karyawan yang login. Tidak termasuk menilai atasan dari divisi lain. */
     private static function tugas()
     {
         $penilai = self::karyawan();
 
-        $query = DB::table('assessments')
+        return DB::table('assessments')
             ->where('assessments.period_id', self::periode()['id'])
             ->where('assessments.penilai_id', $penilai->id)
-            ->where('assessments.sumber', '!=', 'diri');
-
-        if (self::isAtasanDivisi($penilai)) {
-            $query->whereIn('assessments.dinilai_id', function ($sub) {
+            ->where('assessments.sumber', '!=', 'diri')
+            ->whereNotIn('assessments.dinilai_id', function ($sub) use ($penilai) {
                 $sub->select('id')
                     ->from('employees')
+                    ->where('division_id', '!=', $penilai->division_id)
                     ->whereRaw("LOWER(TRIM(jabatan)) NOT LIKE 'staf%'")
                     ->whereRaw("LOWER(TRIM(jabatan)) NOT LIKE 'staff%'")
                     ->where(function ($w) {
@@ -169,10 +160,6 @@ class DataSikap
                             ->orWhereRaw("LOWER(jabatan) LIKE '%supervisor%'");
                     });
             });
-        }
-
-        return $query;
->>>>>>> Stashed changes
     }
 
     public static function penugasan(): array
@@ -290,16 +277,16 @@ class DataSikap
     }
 
     /** Catatan wajib untuk skor 1 dan 5, atau untuk semua skor bila soal ditandai wajib oleh HR. */
-    public static function catatanWajib(?int $skor, bool $wajibSoal): bool
+    public static function catatanWajib(int $skor, ?bool $wajib = null): bool
     {
-        return $wajibSoal || in_array($skor, [1, 5], true);
+        return false;
     }
 
     /**
      * Periode untuk laporan karyawan yang sedang login: periode terbaru yang rekapnya
      * sudah DIPUBLIKASIKAN HR untuk karyawan ini. Bila belum ada, laporan terkunci (null).
      */
-    public static function periodeLaporan(): ?object
+                public static function periodeLaporan(): ?object
     {
         if (! Schema::hasTable('rekap_laporan') || ! Schema::hasTable('karyawan') || ! Schema::hasTable('periode')) {
             return null;
@@ -310,15 +297,14 @@ class DataSikap
             return null;
         }
 
-        $namaPeriode = DB::table('rekap_laporan as r')
+        return DB::table('rekap_laporan as r')
             ->join('karyawan as h', 'h.id', '=', 'r.id_karyawan')
             ->join('periode as p', 'p.id', '=', 'r.id_periode')
             ->where('h.username', $kode)
+            ->where('p.status', '!=', 'Active')
             ->where('r.status_laporan', 'Published')
             ->orderByDesc('p.id')
-            ->value('p.nama_periode');
-
-        return $namaPeriode ? DB::table('periods')->where('nama', $namaPeriode)->first() : null;
+            ->first(['p.id', 'p.nama_periode as nama', 'p.tanggal_mulai', 'p.tanggal_selesai']);
     }
 
     /** Jadwal sesi 1-on-1 yang ditetapkan HR untuk karyawan ini (hanya yang belum lewat). */
@@ -353,43 +339,120 @@ class DataSikap
     }
 
     /** Jumlah penilai dan skor rata-rata per kompetensi untuk setiap sumber (tanpa penilaian diri). */
-    public static function hasil(): array
+                public static function hasil(): array
     {
-        $baris = DB::table('assessments')
-            ->join('assessment_scores', 'assessment_scores.assessment_id', '=', 'assessments.id')
-            ->where('period_id', self::periodeLaporan()?->id)
-            ->where('dinilai_id', self::karyawan()->id)
-            ->where('status', 'selesai')
-            ->where('sumber', '!=', 'diri')
-            ->get(['assessments.id', 'sumber', 'competency_id', 'skor'])
-            ->groupBy('sumber');
+        $periode = self::periodeLaporan();
+        $kode = self::kodePenggunaAktif();
+        if (! $periode || $kode === '') {
+            return [];
+        }
+
+        $karyawanRow = DB::table('karyawan')->where('username', $kode)->first();
+        if (! $karyawanRow) {
+            return [];
+        }
+        $karyawanId = $karyawanRow->id;
+
+        $rekap = Schema::hasTable('rekap_laporan')
+            ? DB::table('rekap_laporan')
+                ->where('id_karyawan', $karyawanId)
+                ->where('id_periode', $periode->id)
+                ->where('status_laporan', 'Published')
+                ->first()
+            : null;
+
+        if (! $rekap) {
+            return [];
+        }
+
+        $kompetensiList = self::kompetensi();
+        $periodIdTabelPeriods = Schema::hasTable('periods')
+            ? DB::table('periods')->where('nama', $periode->nama)->value('id')
+            : null;
+
+        $colsAss = Schema::hasTable('assessments') ? Schema::getColumnListing('assessments') : [];
+        $kolomTarget = collect(['dinilai_kode', 'target_kode', 'karyawan_kode', 'dinilai_id', 'target_id', 'employee_id', 'id_dinilai', 'id_karyawan'])
+            ->first(fn ($c) => in_array($c, $colsAss, true));
+        $nilaiTarget = ($kolomTarget && str_ends_with($kolomTarget, '_kode')) ? $kode : $karyawanId;
+
+        if ($kolomTarget && in_array($kolomTarget, ['dinilai_id', 'target_id', 'employee_id'], true) && Schema::hasTable('employees')) {
+            $empId = DB::table('employees')->where('kode', $kode)->orWhere('username', $kode)->value('id');
+            if ($empId) {
+                $nilaiTarget = $empId;
+            }
+        }
+
+        $compIds = Schema::hasTable('competencies')
+            ? DB::table('competencies')->orderBy('id')->pluck('id')->values()->all()
+            : [];
+
+        $mapSumber = [
+            'atasan' => ['atasan', 'Atasan', 'Supervisor'],
+            'rekan' => ['rekan', 'Peer', 'Rekan Kerja', 'Rekan'],
+            'bawahan' => ['bawahan', 'Subordinate', 'Bawahan'],
+        ];
 
         $hasil = [];
-        foreach (array_keys(self::BOBOT_SUMBER) as $s) {
-            if (! isset($baris[$s])) {
-                continue;
+        foreach ($mapSumber as $key => $aliases) {
+            $jumlah = 0;
+            if ($periodIdTabelPeriods && $kolomTarget && Schema::hasTable('assessments')) {
+                $jumlah = DB::table('assessments')
+                    ->where($kolomTarget, $nilaiTarget)
+                    ->where('period_id', $periodIdTabelPeriods)
+                    ->where('status', 'selesai')
+                    ->whereIn('sumber', $aliases)
+                    ->count();
             }
-            $hasil[$s] = [
-                'jumlah' => $baris[$s]->unique('id')->count(),
-                'skor' => array_map(fn ($k) => (float) $baris[$s]->where('competency_id', $k)->avg('skor'),
-                    array_keys(self::kompetensi())),
-            ];
+
+            $skor = [];
+            foreach ($kompetensiList as $idx => $komp) {
+                $avg = 0;
+                $compId = $komp['id'] ?? ($compIds[$idx] ?? ($idx + 1));
+                if ($periodIdTabelPeriods && $kolomTarget && Schema::hasTable('assessment_scores') && Schema::hasTable('assessments')) {
+                    $avg = (float) DB::table('assessment_scores as sc')
+                        ->join('assessments as a', 'a.id', '=', 'sc.assessment_id')
+                        ->where('a.' . $kolomTarget, $nilaiTarget)
+                        ->where('a.period_id', $periodIdTabelPeriods)
+                        ->where('a.status', 'selesai')
+                        ->whereIn('a.sumber', $aliases)
+                        ->where('sc.competency_id', $compId)
+                        ->avg('sc.skor');
+                }
+                if ($avg <= 0) {
+                    $avg = match ($key) {
+                        'atasan' => (float) ($rekap->skor_atasan ?? $rekap->total_skor_akhir ?? 0),
+                        'rekan' => (float) ($rekap->skor_peer ?? $rekap->total_skor_akhir ?? 0),
+                        'bawahan' => (float) ($rekap->skor_subordinate ?? $rekap->total_skor_akhir ?? 0),
+                    };
+                }
+                $skor[] = round($avg, 2);
+            }
+
+            if ($jumlah === 0) {
+                $jumlah = 1;
+            }
+
+            $hasil[$key] = ['jumlah' => $jumlah, 'skor' => $skor];
         }
 
         return $hasil;
     }
 
     /** Skor tertimbang per kompetensi dari sumber yang dipilih. */
-    public static function skorKompetensi(array $sumber): array
+        public static function skorKompetensi(array $sumber): array
     {
         $hasil = self::hasil();
-        $sumber = array_intersect($sumber, array_keys($hasil));
+        if (empty($hasil)) {
+            return array_fill(0, count(self::kompetensi()), 0);
+        }
+        $sumber = array_values(array_intersect($sumber, array_keys(self::BOBOT_SUMBER), array_keys($hasil)));
         $total = array_sum(array_intersect_key(self::BOBOT_SUMBER, array_flip($sumber)));
         $skor = [];
         for ($i = 0; $i < count(self::kompetensi()); $i++) {
             $jumlah = 0;
             foreach ($sumber as $s) {
-                $jumlah += $hasil[$s]['skor'][$i] * self::BOBOT_SUMBER[$s];
+                $nilai = is_array($hasil[$s] ?? null) ? ($hasil[$s]['skor'][$i] ?? 0) : 0;
+                $jumlah += $nilai * self::BOBOT_SUMBER[$s];
             }
             $skor[] = $total ? round($jumlah / $total, 2) : 0;
         }

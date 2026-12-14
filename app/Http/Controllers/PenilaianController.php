@@ -54,15 +54,7 @@ class PenilaianController extends Controller
         }
         $data = $request->validate($rules);
 
-        $galat = [];
-        foreach ($daftar as $no => $q) {
-            if (DataSikap::catatanWajib((int) $data['skor'][$no], $q['wajib']) && trim((string) ($data['catatan'][$no] ?? '')) === '') {
-                $galat["catatan.$no"] = 'Catatan wajib diisi untuk skor ini.';
-            }
-        }
-        if ($galat) {
-            throw ValidationException::withMessages($galat);
-        }
+        // Semua catatan/komentar per bintang bersifat opsional
 
         DB::transaction(function () use ($idTugas, $daftar, $data) {
             // Hanya tugas yang masih menunggu yang dapat diisi.
@@ -78,7 +70,12 @@ class PenilaianController extends Controller
             }
         });
 
-        return redirect()->route('penilaian')
+        $namaDinilai = DataSikap::penugasan()[$idTugas]['nama'] ?? 'rekan kerja';
+        $sisaBelum = array_values(array_diff(array_keys(DataSikap::penugasan()), DataSikap::selesai()));
+        $nextId = $sisaBelum[0] ?? null;
+
+        return redirect()->route('penilaian', $nextId ? ['id' => $nextId] : [])
+            ->with('success', 'Penilaian untuk ' . $namaDinilai . ' berhasil dikirim!' . ($nextId ? ' Lanjut ke rekan berikutnya.' : ' Seluruh penugasan Anda telah selesai.'))
             ->with('sukses', 'Penilaian berhasil dikirim.')
             ->with('terkirim', $idTugas);
     }
