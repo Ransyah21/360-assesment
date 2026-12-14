@@ -16,9 +16,71 @@
     <p class="panel rounded-2xl bg-slate-100 text-slate-900 p-6">Seluruh penugasan penilaian telah diselesaikan. Terima kasih.</p>
 @else
 @php
+<<<<<<< Updated upstream
     $orang = $penugasan[$id];
     $akhir = count($pertanyaan) + 1;
     $lama = (int) old('penugasan') === $id;
+=======
+    $daftarPenugasan = collect($penugasan ?? [])->map(function ($item, $key) {
+        $obj = (object) $item;
+        $obj->id = $key;
+        return $obj;
+    })->values();
+
+    $daftarSelesai = collect($selesai ?? [])->map(fn ($v) => (int) $v)->all();
+    $aktif = $id ? $daftarPenugasan->firstWhere('id', (int) $id) : null;
+
+    $idxAktif = $aktif ? $daftarPenugasan->search(fn ($t) => $t->id === $aktif->id) : false;
+    $prevTarget = ($idxAktif !== false && $idxAktif > 0) ? $daftarPenugasan[$idxAktif - 1] : null;
+    $nextTarget = ($idxAktif !== false && $idxAktif < $daftarPenugasan->count() - 1) ? $daftarPenugasan[$idxAktif + 1] : null;
+
+    $totalSemua = $daftarPenugasan->count();
+    $totalSelesai = count($daftarSelesai);
+    $persenSemua = $totalSemua > 0 ? round(($totalSelesai / $totalSemua) * 100) : 0;
+
+    $daftarSoal = $pertanyaan ?? [];
+    $tandaSoal = md5(json_encode(array_column($daftarSoal, 'pertanyaan_id')));
+
+    $labelSumber = function ($sumberKey) use ($namaSumber) {
+        return $namaSumber[$sumberKey] ?? ucfirst(str_replace('_', ' ', (string) $sumberKey));
+    };
+
+$keyKategori = function ($item) {
+        $sumber = strtolower((string) ($item->sumber ?? ''));
+        $jabatan = strtolower(trim((string) ($item->jabatan ?? '')));
+
+        $isStaf = str_starts_with($jabatan, 'staf') || str_starts_with($jabatan, 'staff');
+        $isJabatanPimpinan = ! $isStaf && (
+            str_contains($jabatan, 'head')
+            || str_contains($jabatan, 'direktur')
+            || str_contains($jabatan, 'supervisor')
+        );
+
+        if (str_contains($sumber, 'atasan') || $isJabatanPimpinan) {
+            return 'atasan';
+        }
+
+        return match (true) {
+            str_contains($sumber, 'setim') || str_contains($sumber, 'satu_divisi') => 'setim',
+            str_contains($sumber, 'bawahan') => 'bawahan',
+            default => 'lintas',
+        };
+    };
+
+    $inisialAktif = collect(explode(' ', trim((string) ($aktif->nama ?? 'TG'))))
+        ->filter()
+        ->take(2)
+        ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))
+        ->implode('');
+
+    $deskripsiBawaan = [
+        1 => 'Sangat Kurang — Perlu pembinaan intensif.',
+        2 => 'Kurang — Masih di bawah ekspektasi.',
+        3 => 'Cukup — Memenuhi standar kerja.',
+        4 => 'Baik — Konsisten melampaui standar.',
+        5 => 'Sangat Baik — Menjadi teladan tim.',
+    ];
+>>>>>>> Stashed changes
 @endphp
 @php
     // Sumber pada data = posisi penilai terhadap yang dinilai.
@@ -44,6 +106,7 @@
                     <h3 class="text-xs font-bold text-teal-200">{{ $labelTugas[$kunci] }}</h3>
                     <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $sudah === $daftar->count() ? 'bg-emerald-300 text-emerald-950' : 'bg-white/10' }}">{{ $sudah }}/{{ $daftar->count() }}</span>
                 </div>
+<<<<<<< Updated upstream
                                <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
                     @foreach ($daftar as $no => $p)
                         @if (in_array($no, $selesai))
@@ -55,6 +118,107 @@
                                 <div class="truncate text-sm font-semibold">{{ $p['nama'] }}</div>
                                 <div class="truncate text-[11px] text-white/60">{{ $p['jabatan'] }}</div>
                             </a>
+=======
+                <div class="text-sm font-bold text-white truncate">
+                    {{ $aktif->nama ?? 'Pilih Rekan Kerja' }}
+                </div>
+            </div>
+        </div>
+
+        <button type="button" onclick="bukaDrawerTarget()"
+                class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 border border-white/15 text-xs font-bold text-teal-200 cursor-pointer transition-all duration-200">
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Ganti ({{ $totalSemua }})
+        </button>
+    </div>
+</div>
+
+<!-- 2. TAMPILAN DESKTOP (lg+): Bilah Navigasi Target Horizontal -->
+<div class="hidden lg:block relative z-20 rounded-2xl bg-white/5 border border-white/10 p-3.5 anim-enter">
+    <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="px-3 py-1.5 rounded-xl bg-teal-400/15 border border-teal-300/25 text-xs font-bold text-teal-200">
+                Progres Penilaian: {{ $totalSelesai }}/{{ $totalSemua }} ({{ $persenSemua }}%)
+            </div>
+            <div class="w-40 h-2.5 rounded-full bg-white/10 overflow-hidden p-0.5">
+                <div class="relative h-full rounded-full bg-teal-300 overflow-hidden progress-shimmer transition-all duration-500 ease-out"
+                     style="width: {{ max($persenSemua, 4) }}%"></div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            @if($prevTarget)
+                <a href="{{ route('penilaian', ['id' => $prevTarget->id]) }}" title="Sebelumnya: {{ $prevTarget->nama }}"
+                   class="group px-3 py-2 rounded-xl bg-white/5 hover:bg-white/15 active:scale-95 border border-white/10 text-xs font-semibold text-white/80 transition-all duration-200 inline-flex items-center gap-1">
+                    <span class="transition-transform duration-200 group-hover:-translate-x-0.5">←</span> Sebelumnya
+                </a>
+            @endif
+
+            <button type="button" id="btnToggleDropdownDesktop" onclick="toggleDropdownTargetDesktop()"
+                    class="group inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-300 hover:bg-teal-200 active:scale-95 text-teal-950 text-xs font-extrabold shadow-md hover:shadow-teal-400/25 cursor-pointer transition-all duration-200">
+                <svg class="size-4 transition-transform duration-200 group-hover:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                Pilih Rekan Dinilai ({{ $totalSemua }})
+                <svg id="ikonChevronDesktop" class="size-3.5 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+
+            @if($nextTarget)
+                <a href="{{ route('penilaian', ['id' => $nextTarget->id]) }}" title="Berikutnya: {{ $nextTarget->nama }}"
+                   class="group px-3 py-2 rounded-xl bg-white/5 hover:bg-white/15 active:scale-95 border border-white/10 text-xs font-semibold text-white/80 transition-all duration-200 inline-flex items-center gap-1">
+                    Berikutnya <span class="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
+                </a>
+            @endif
+        </div>
+    </div>
+
+    <!-- Menu Pilihan Rekan Kerja (Desktop) -->
+    <div id="popoverTargetDesktop" class="popover-panel popover-closed absolute right-3.5 top-full mt-2 w-[480px] rounded-3xl bg-[#132b26]/95 backdrop-blur-xl border border-white/15 p-4 shadow-2xl">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+            <span class="text-xs font-bold text-white">Pilih Rekan yang Akan Dinilai</span>
+            <button type="button" onclick="toggleDropdownTargetDesktop(false)" class="size-6 rounded-lg hover:bg-white/10 text-xs text-white/60 hover:text-white cursor-pointer transition">✕</button>
+        </div>
+
+        <div class="mt-2.5 relative">
+            <input type="text" id="cariTargetDesktop" oninput="filterTargetList(this.value, 'desktop')"
+                   placeholder="Cari nama atau jabatan..."
+                   class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-teal-300 transition-colors">
+        </div>
+
+        <div class="mt-2.5 flex flex-wrap gap-1.5" id="chipFilterDesktop">
+            @foreach(['semua' => 'Semua', 'belum' => 'Belum Dinilai', 'atasan' => 'Atasan', 'setim' => 'Setim', 'lintas' => 'Lintas Divisi'] as $kodeFilter => $labelFilter)
+                <button type="button" data-filter="{{ $kodeFilter }}"
+                        onclick="setFilterKategori('{{ $kodeFilter }}', 'desktop')"
+                        class="filter-chip px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer active:scale-95 transition-all duration-150
+                               {{ $kodeFilter === 'semua' ? 'bg-teal-300 text-teal-950 border-teal-300 font-bold' : 'bg-white/5 text-white/70 border-white/10 hover:bg-white/10' }}">
+                    {{ $labelFilter }}
+                </button>
+            @endforeach
+        </div>
+
+        <div id="listTargetDesktop" class="mt-3 max-h-80 overflow-y-auto no-scrollbar space-y-1.5">
+            @foreach($daftarPenugasan as $t)
+                @php
+                    $isAktif = $aktif && $t->id === $aktif->id;
+                    $isDone = in_array($t->id, $daftarSelesai, true);
+                    $katKey = $keyKategori($t);
+                    $hubLabel = ($katKey === 'atasan' && ! str_contains(strtolower((string) ($t->sumber ?? '')), 'atasan'))
+                        ? 'Atasan · '.$labelSumber($t->sumber ?? '')
+                        : $labelSumber($t->sumber ?? '');
+                @endphp
+                <a href="{{ route('penilaian', ['id' => $t->id]) }}"
+                   data-nama="{{ strtolower(($t->nama ?? '').' '.($t->jabatan ?? '')) }}"
+                   data-kategori="{{ $katKey }}"
+                   data-status="{{ $isDone ? 'selesai' : 'belum' }}"
+                   class="target-item flex items-center justify-between gap-3 rounded-xl p-2.5 border transition-all duration-200 hover:translate-x-1
+                          {{ $isAktif ? 'bg-teal-400/20 border-teal-300' : 'bg-white/5 border-white/10 hover:bg-white/10' }}">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-white truncate">{{ $t->nama ?? 'Karyawan' }}</div>
+                        <div class="text-[11px] text-white/60 truncate">{{ $t->jabatan ?? '' }}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-semibold text-white/75">{{ $hubLabel }}</span>
+                        @if($isDone)
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-400/20 text-emerald-300 text-[10px] font-bold">Selesai</span>
+>>>>>>> Stashed changes
                         @endif
                     @endforeach
                 </div>
