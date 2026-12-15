@@ -2,12 +2,25 @@
 @section('title', 'Dashboard HR')
 
 @section('content')
+@if ($reset = session('password_sementara'))
+    <div class="rounded-2xl bg-amber-300/15 border border-amber-300/40 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs leading-relaxed">
+            <p class="font-bold text-amber-200">Kata sandi {{ $reset['nama'] }} ({{ $reset['username'] }}) berhasil direset</p>
+            <p class="text-white/80">Sampaikan kata sandi sementara ini kepada karyawan dan minta segera menggantinya. Hanya ditampilkan satu kali.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <code id="sandiSementara" class="rounded-lg bg-black/30 px-3 py-2 text-base font-bold tracking-wider select-all">{{ $reset['password'] }}</code>
+            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('sandiSementara').textContent).then(() => this.textContent = 'Tersalin')"
+                    class="rounded-lg bg-amber-300 hover:bg-amber-200 text-teal-950 text-xs font-bold px-3 py-2 cursor-pointer">Salin</button>
+        </div>
+    </div>
+@endif
 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
     <div>
         <span class="text-[11px] font-bold uppercase tracking-wider text-teal-300">Portal HR Administrator</span>
         <h1 class="text-2xl font-bold tracking-tight mt-0.5">Manajemen Kinerja 360&deg;</h1>
         <p class="text-xs text-white/70 mt-1">
-            Periode Aktif: <strong class="text-white">{{ $periodeAktif->nama_periode ?? 'Belum Ada Periode Aktif' }}</strong>
+            {{ $periodeAktif && $periodeAktif->status !== 'Active' ? 'Periode Dikunci' : 'Periode Aktif' }}: <strong class="text-white">{{ $periodeAktif->nama_periode ?? 'Belum Ada Periode Aktif' }}</strong>
             @if($periodeAktif) ({{ $periodeAktif->tanggal_mulai }} s.d. {{ $periodeAktif->tanggal_selesai }}) @endif
         </p>
     </div>
@@ -273,6 +286,15 @@
                                 </button>
                             </form>
                         @endif
+
+                        <form action="{{ route('hr.karyawan.reset-password', $k->id) }}" method="POST" class="inline"
+                              data-nama="{{ $k->nama_lengkap }}"
+                              onsubmit="return confirm('Reset kata sandi ' + this.dataset.nama + '? Kata sandi lama tidak dapat digunakan lagi.')">
+                            @csrf
+                            <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-sky-300 text-sky-800 hover:bg-sky-50 text-[11px] font-semibold cursor-pointer">
+                                Reset Sandi
+                            </button>
+                        </form>
 
                         <button type="button"
                                 onclick="bukaModalEditRelasi({{ $k->id }}, '{{ addslashes($k->nama_lengkap) }}', {{ $k->id_divisi }}, '{{ $k->id_atasan }}', '{{ $k->role }}')"

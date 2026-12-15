@@ -10,6 +10,7 @@ Route::prefix('hr')->name('hr.')->middleware(['auth', EnsureHr::class])->control
     Route::post('/karyawan', 'storeKaryawan')->name('karyawan.store');
     Route::put('/karyawan/{id}/relasi', 'updateRelasiKaryawan')->name('karyawan.relasi');
     Route::post('/karyawan/{id}/buka-blokir', 'bukaBlokir')->name('karyawan.unblock');
+    Route::post('/karyawan/{id}/reset-password', 'resetPassword')->name('karyawan.reset-password');
     Route::post('/pengingat', 'kirimPengingat')->name('pengingat');
 
     // 2. Periode, Bobot & Kamus Kompetensi
