@@ -94,13 +94,27 @@ class HrPortalController extends Controller
         }
     }
 
+    /**
+     * Periode yang ditampilkan di portal HR: yang sedang aktif; bila sedang dikunci,
+     * periode yang terakhir dikunci (bukan periode dengan id paling baru).
+     */
+    private function periodeTerkini(): ?object
+    {
+        return DB::table('periode')->where('status', 'Active')->first()
+            ?? DB::table('periode')
+                ->where('status', 'Closed')
+                ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('penugasan')->whereColumn('penugasan.id_periode', 'periode.id'))
+                ->orderByDesc('updated_at')
+                ->first()
+            ?? DB::table('periode')->orderByDesc('id')->first();
+    }
+
     // 1. DASHBOARD HR & MANAJEMEN KARYAWAN
     public function dashboard(Request $request)
     {
         $this->syncDariPortalKaryawan();
 
-        $periodeAktif = DB::table('periode')->where('status', 'Active')->first()
-            ?? DB::table('periode')->orderByDesc('id')->first();
+        $periodeAktif = $this->periodeTerkini();
         $divisiList = DB::table('divisi')->orderBy('nama_divisi')->get();
 
         $search = $request->query('search');
@@ -331,6 +345,50 @@ class HrPortalController extends Controller
         return back()->with('success', "Akun {$karyawan->nama_lengkap} ({$karyawan->username}) berhasil dibuka blokirnya dan siap login kembali!");
     }
 
+    /** Reset kata sandi karyawan yang lupa: dibuatkan kata sandi sementara acak dan blokir sekaligus dibuka. */
+    public function resetPassword($id)
+    {
+        $karyawan = DB::table('karyawan')->where('id', $id)->where('role', '!=', 'hr_admin')->firstOrFail();
+        $akun = DB::table('users')->where('username', $karyawan->username)->first();
+
+        if (! $akun) {
+            return back()->with('error', "Akun login {$karyawan->nama_lengkap} tidak ditemukan.");
+        }
+
+        // Tanpa huruf/angka yang mirip (0, O, 1, l, I) agar mudah diketik ulang.
+        $huruf = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        $sementara = '';
+        for ($i = 0; $i < 8; $i++) {
+            $sementara .= $huruf[random_int(0, strlen($huruf) - 1)];
+        }
+        $hash = Hash::make($sementara);
+
+        DB::transaction(function () use ($karyawan, $akun, $hash) {
+            DB::table('users')->where('id', $akun->id)->update([
+                'password' => $hash,
+                'remember_token' => null,
+                'percobaan_gagal' => 0,
+                'diblokir_pada' => null,
+                'updated_at' => now(),
+            ]);
+
+            DB::table('karyawan')->where('id', $karyawan->id)->update([
+                'password_hash' => $hash,
+                'percobaan_login' => 0,
+                'is_diblokir' => false,
+                'updated_at' => now(),
+            ]);
+        });
+
+        $this->logAksi('Reset Kata Sandi', "Mereset kata sandi {$karyawan->nama_lengkap} ({$karyawan->username})");
+
+        return back()->with('password_sementara', [
+            'nama' => $karyawan->nama_lengkap,
+            'username' => $karyawan->username,
+            'password' => $sementara,
+        ]);
+    }
+
     public function toggleAktifKaryawan($id)
     {
         $karyawan = DB::table('karyawan')->where('id', $id)->firstOrFail();
@@ -357,8 +415,7 @@ class HrPortalController extends Controller
     {
         $this->syncDariPortalKaryawan();
 
-        $periodeAktif = DB::table('periode')->where('status', 'Active')->first()
-            ?? DB::table('periode')->orderByDesc('id')->first();
+        $periodeAktif = $this->periodeTerkini();
 
         $tertunda = $periodeAktif
             ? DB::table('penugasan')->where('id_periode', $periodeAktif->id)->whereIn('status', ['Assigned', 'Draft'])->count()
@@ -390,8 +447,7 @@ class HrPortalController extends Controller
     {
         $this->syncDariPortalKaryawan();
 
-        $periodeAktif = DB::table('periode')->where('status', 'Active')->first()
-            ?? DB::table('periode')->orderByDesc('id')->first();
+        $periodeAktif = $this->periodeTerkini();
         $daftarPeriode = DB::table('periode')->orderByDesc('id')->get();
         $divisiList = DB::table('divisi')->get();
         $kompetensiList = DB::table('kompetensi as k')
@@ -787,8 +843,7 @@ public function updateBobot(Request $request)
     {
         $this->syncDariPortalKaryawan();
 
-        $periodeAktif = DB::table('periode')->where('status', 'Active')->first()
-            ?? DB::table('periode')->orderByDesc('id')->first();
+        $periodeAktif = $this->periodeTerkini();
 
         $karyawanList = DB::table('karyawan as k')
             ->leftJoin('divisi as d', 'k.id_divisi', '=', 'd.id')
@@ -832,8 +887,7 @@ public function updateBobot(Request $request)
     {
         $this->syncDariPortalKaryawan();
 
-        $periodeAktif = DB::table('periode')->where('status', 'Active')->first()
-            ?? DB::table('periode')->orderByDesc('id')->first();
+        $periodeAktif = $this->periodeTerkini();
 
         if (! $periodeAktif) {
             return back()->with('error', 'Tidak ada periode evaluasi yang ditemukan.');
@@ -1109,8 +1163,7 @@ public function updateBobot(Request $request)
 
     public function publikasikanSemua()
     {
-        $periodeAktif = DB::table('periode')->where('status', 'Active')->first()
-            ?? DB::table('periode')->orderByDesc('id')->first();
+        $periodeAktif = $this->periodeTerkini();
 
         if ($periodeAktif) {
             DB::table('rekap_laporan')
@@ -1125,8 +1178,7 @@ public function updateBobot(Request $request)
 
     public function exportRekapCsv()
     {
-        $periodeAktif = DB::table('periode')->where('status', 'Active')->first()
-            ?? DB::table('periode')->orderByDesc('id')->first();
+        $periodeAktif = $this->periodeTerkini();
 
         $query = DB::table('rekap_laporan as r')
             ->join('karyawan as k', 'r.id_karyawan', '=', 'k.id')

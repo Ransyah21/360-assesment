@@ -98,7 +98,7 @@ class ProfilController extends Controller
         }
 
         if (\Illuminate\Support\Facades\Schema::hasTable('karyawan') && ! empty($user->username)) {
-            $updateKaryawan = ['password' => $hashBaru];
+            $updateKaryawan = ['password_hash' => $hashBaru];
             if (\Illuminate\Support\Facades\Schema::hasColumn('karyawan', 'updated_at')) {
                 $updateKaryawan['updated_at'] = now();
             }
